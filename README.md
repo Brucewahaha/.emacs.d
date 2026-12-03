@@ -196,6 +196,8 @@ M-n / M-p          代码 Buffer 中：当前文件下一个 / 上一个 Flymake
 
 C/C++ 的 Eglot 行内提示默认关闭；用 `M-x eglot-inlay-hints-mode` 在当前 Buffer 手动开关参数名、类型、数组下标等提示，不影响补全和诊断。重新进入 Eglot 管理状态时再次按默认规则关闭；其他语言不受此配置影响。
 
+C/C++ 的 Eglot 语义着色也默认关闭，保留语言模式的语法高亮，不影响补全、跳转、重命名或诊断。支持该功能的 Eglot 版本可用 `M-x eglot-semantic-tokens-mode` 在当前 Buffer 手动开启；其他语言不变。
+
 ### 项目、Git 与文件管理
 
 ```text
