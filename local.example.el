@@ -21,6 +21,11 @@
 ;;       my/emoji-font-families '("Noto Color Emoji" "Segoe UI Emoji"))
 ;; Font settings apply to GUI frames; terminal fonts are set in the terminal app.
 
+;; Start with the night theme; C-c t t switches between these two themes.
+;; Use installed themes. Defaults: chyla-dark and flatfluc.
+;; (setq my/night-theme 'amaranth-dark
+;;       my/light-theme 'flatfluc)
+
 ;; Initial size of each new GUI frame, including daemon clients.
 ;; Width is in character columns; height is in text rows, not pixels.
 ;; (setq my/initial-frame-settings '((width . 120) (height . 40)))

@@ -23,6 +23,8 @@
   (setq history-length 25
         auto-revert-interval (if my/windows-p 5 2)))
 
+(global-set-key (kbd "<f5>") #'revert-buffer)
+
 (defun my/use-polling-for-synced-org-file ()
   "Use polling for Org files replaced by Windows sync clients."
   (when (and my/windows-p

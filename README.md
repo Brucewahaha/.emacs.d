@@ -49,14 +49,14 @@ s                  输入两个字符后用 Avy 跳转（普通/可视状态）
 M-↑ / M-↓          移动代码行或选区；Lisp 插入状态保留 Paredit 的按键
 C-c t c            开关 Corfu 补全弹窗，不影响 LSP
 C-c t r            开关彩虹括号，默认关闭
-C-c t t            切换 Chyla Dark 深色 / Flatfluc 浅色
+C-c t t            切换配置的深色 / 浅色主题
 F3 / M-s h u       用内置 Hi Lock 高亮当前符号 / 取消高亮
 ```
 
 - **缩进**：项目的 `.editorconfig` / 局部变量优先，其次检测文件已有缩进，否则默认 4 格。通常用空格，Makefile / Go 等按语言规则使用 Tab；C/C++ 默认 BSD/Allman 风格。保存时不自动格式化。
 - **补全**：输入 2 个字符后等待 0.2 秒弹出；手动触发见下方。Cape 的文本候选只扫描当前 Buffer。
 - **显示**：普通空格不显示圆点，不专门标记行尾空白；保留 Tab 和特定空格/Tab 混用提示，不自动清理。Tab 在 Makefile 等文件中可以是合法内容。竖线高亮当前语法作用域，光标在行首空白中也按本行语句识别。括号自动配对，Lisp 由 Paredit 管理。
-- **主题**：默认 `chyla-dark`，备选 `amaranth-dark`（`M-x load-theme`），浅色 `flatfluc`。从任一深色主题切换到浅色后，再切回默认深色。
+- **主题**：在 `local.el` 用 `my/night-theme` 和 `my/light-theme` 选择已安装主题，默认分别是 `chyla-dark` 和 `flatfluc`。启动只加载深色项，`C-c t t` 在两者间切换。
 - **Chyla 定制**：仅 GUI 背景采用 One Dark 的 `#282c34`，TTY 保留原主题背景；当前行为 `#353b45`，选区为蓝紫色 `#3e4776`，光标为橙色 `#FF9800`。仅作用于 Chyla，代码语法配色保持原样。TTY 实际颜色及光标颜色受终端能力影响。
 - **Flatfluc 定制**：仅 GUI 背景改为 `#E5EAF0`，TTY 保留原主题配色。
 - **Amaranth Dark 定制**：仅 GUI 背景采用 One Dark 的 `#282c34`，TTY 保留原背景。
@@ -138,6 +138,7 @@ M-n / M-p          在编译输出中仅移动到下一条 / 上一条错误信�
 
 ```text
 C-x C-f / C-x C-s  打开 / 保存文件
+F5                 从磁盘重新读取当前文件（revert-buffer）
 C-x b / C-x k      搜索切换 / 选择关闭 Buffer
 C-SPC              设置标记，再移动光标选择区域（插入状态）
 C-s                搜索当前 Buffer（Minibuffer 中为普通增量搜索）
@@ -153,6 +154,8 @@ C-\ / M-j          切换小鹤双拼 / 转换光标前的拼音
 ```
 
 **搜索怎么选：** `C-s` 搜当前 Buffer（含未保存修改），`M-s r` 搜项目/目录的磁盘正文，`C-c p f` 搜文件名，`C-x b` 切换 Buffer。候选中用 `C-n/C-p` 选择、`RET` 确认、`C-g` 取消；许多界面可用空格分隔多个筛选词，例如 `M-x` 输入 `buffer kill`。
+
+**刷新文件：** 未修改的 Buffer 通常会自动刷新；用 `F5` 可立即重读。如果 Buffer 有未保存修改，确认刷新会丢弃它们。
 
 **Ripgrep：** 提示括号中的路径是搜索根，默认项目根，未识别项目则用当前目录；不是全盘搜索，且通常遵循 `.gitignore`、跳过隐藏文件。用 `C-u M-x consult-ripgrep RET` 可指定目录（当前 `C-u M-s r` 不支持此功能）。
 

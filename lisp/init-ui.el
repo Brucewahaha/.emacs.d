@@ -302,9 +302,17 @@ metrics can clip Nerd Font glyphs there.  Other uses of Nerd Font stay enabled."
     (when nerdf
       (set-fontset-font t '(#xe000 . #xf8ff) (font-spec :family nerdf)))))
 
-(defconst my/night-theme 'chyla-dark)
+(defcustom my/night-theme 'chyla-dark
+  "Theme to load at startup and use as the night theme."
+  :type 'symbol
+  :group 'faces)
+
 (defconst my/alternate-night-theme 'amaranth-dark)
-(defconst my/light-theme 'flatfluc)
+
+(defcustom my/light-theme 'flatfluc
+  "Light theme selected by `my/toggle-theme', not loaded at startup."
+  :type 'symbol
+  :group 'faces)
 
 (defun my/after-enable-theme (theme)
   "Reapply font and Tab Line adjustments after THEME is enabled.
@@ -350,10 +358,11 @@ Runs for every theme switch, including `M-x load-theme' and `consult-theme'."
 (defun my/toggle-theme ()
   "Switch between the configured night and light themes."
   (interactive)
-  (my/load-theme (if (seq-some (lambda (theme) (memq theme custom-enabled-themes))
-                               (list my/night-theme my/alternate-night-theme))
-                     my/light-theme
-                   my/night-theme)))
+  (my/load-theme (if (and (not (memq my/light-theme custom-enabled-themes))
+                          (or (memq my/night-theme custom-enabled-themes)
+                              (memq my/alternate-night-theme custom-enabled-themes)))
+                      my/light-theme
+                    my/night-theme)))
 
 (use-package chyla-dark-theme
   :ensure t
