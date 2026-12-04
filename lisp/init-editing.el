@@ -90,13 +90,39 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
       (corfu-insert)
     (indent-to (+ (current-column) (my/current-indent-width)))))
 
+(defun my/outdent-current-line ()
+  "Remove one indentation unit from this line without deleting code."
+  (interactive)
+  (barf-if-buffer-read-only)
+  (let* ((indent (current-indentation))
+         (in-indent (<= (current-column) indent))
+         (target (max 0 (- indent (my/current-indent-width)))))
+    (save-excursion
+      (indent-line-to target))
+    (when in-indent
+      (back-to-indentation))))
+
+(defun my/shift-tab-dwim ()
+  "Outdent code, retaining completion and template actions outside code."
+  (interactive)
+  (cond ((derived-mode-p 'prog-mode)
+         (my/outdent-current-line))
+        ((and (bound-and-true-p completion-in-region-mode)
+              (bound-and-true-p corfu--candidates))
+         (corfu-previous))
+        (t (smarter-yas-expand-next-field))))
+
 (defun my/setup-prog-indentation ()
-  "Make TAB insert indentation at point, or accept an active Corfu candidate."
+  "Configure TAB insertion/completion and Shift-TAB line outdenting."
   (local-set-key (kbd "TAB") #'my/tab-dwim)
   (local-set-key (kbd "<tab>") #'my/tab-dwim)
+  (local-set-key (kbd "S-TAB") #'my/shift-tab-dwim)
+  (local-set-key (kbd "<backtab>") #'my/shift-tab-dwim)
   (when (fboundp 'evil-local-set-key)
     (evil-local-set-key 'insert (kbd "TAB") #'my/tab-dwim)
-    (evil-local-set-key 'insert (kbd "<tab>") #'my/tab-dwim)))
+    (evil-local-set-key 'insert (kbd "<tab>") #'my/tab-dwim)
+    (evil-local-set-key 'insert (kbd "S-TAB") #'my/shift-tab-dwim)
+    (evil-local-set-key 'insert (kbd "<backtab>") #'my/shift-tab-dwim)))
 
 (add-hook 'prog-mode-hook #'my/setup-prog-indentation)
 
@@ -105,6 +131,18 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
   (abbrev-mode -1))
 
 (add-hook 'c-mode-common-hook #'my/disable-c-abbrev)
+
+(defun my/c-quiet-punctuation ()
+  "Insert colons and semicolons in C/C++ without reindenting the line."
+  ;; CC Mode binds electric commands; Tree-sitter uses electric-indent-chars.
+  (local-set-key ":" #'self-insert-command)
+  (local-set-key ";" #'self-insert-command)
+  (setq-local electric-indent-chars
+              (seq-remove (lambda (char) (memq char '(?: ?\;)))
+                          electric-indent-chars)))
+
+(dolist (hook '(c-mode-hook c++-mode-hook c-ts-mode-hook c++-ts-mode-hook))
+  (add-hook hook #'my/c-quiet-punctuation))
 
 ;; EditorConfig runs last so a project's own rules win over the defaults above.
 (use-package editorconfig

@@ -13,8 +13,8 @@
                ("M-RET" . corfu-insert)
                ("TAB" . corfu-insert)
                ([tab] . corfu-insert)
-              ("S-TAB" . corfu-previous)
-              ([backtab] . corfu-previous))
+               ("S-TAB" . my/shift-tab-dwim)
+               ([backtab] . my/shift-tab-dwim))
   :config
   (defun my/corfu-use-basic-completion ()
     "在编辑区使用开销较低的前缀匹配。
@@ -57,12 +57,20 @@
   :bind (:map yas-minor-mode-map
               ("TAB" . nil)
               ([tab] . nil)
-              ("S-TAB" . smarter-yas-expand-next-field)
-              ([backtab] . smarter-yas-expand-next-field))
+              ("S-TAB" . my/shift-tab-dwim)
+              ([backtab] . my/shift-tab-dwim))
   :config
   (require 'warnings)
   (add-to-list 'warning-suppress-types '(yasnippet backquote-change))
   (setq yas-prompt-functions '(yas-x-prompt yas-dropdown-prompt))
+  (defun my/yas-shift-tab ()
+    "Outdent code even inside snippets; retain other modes' previous field."
+    (interactive)
+    (if (derived-mode-p 'prog-mode)
+        (my/outdent-current-line)
+      (yas-prev-field)))
+  (define-key yas-keymap (kbd "S-TAB") #'my/yas-shift-tab)
+  (define-key yas-keymap [backtab] #'my/yas-shift-tab)
   (defun smarter-yas-expand-next-field ()
     "尝试展开模板，未展开时跳转到下一个模板字段。"
     (interactive)

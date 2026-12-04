@@ -27,10 +27,9 @@
   (when (derived-mode-p 'c-mode 'c++-mode 'c-ts-mode 'c++-ts-mode)
     (eglot-inlay-hints-mode -1)))
 
-(defun my/eglot-disable-c-semantic-tokens ()
-  "Keep the C/C++ major mode's syntax coloring instead of clangd's."
-  (when (and (bound-and-true-p eglot-semantic-tokens-mode)
-             (derived-mode-p 'c-mode 'c++-mode 'c-ts-mode 'c++-ts-mode))
+(defun my/eglot-disable-semantic-tokens ()
+  "Keep the major mode's syntax coloring instead of LSP semantic coloring."
+  (when (bound-and-true-p eglot-semantic-tokens-mode)
     (eglot-semantic-tokens-mode -1)))
 
 (use-package eglot
@@ -49,7 +48,7 @@
   (setq eglot-events-buffer-config '(:size 0 :format full)
         eglot-autoshutdown t)
   (add-hook 'eglot-managed-mode-hook #'my/eglot-disable-c-inlay-hints)
-  (add-hook 'eglot-managed-mode-hook #'my/eglot-disable-c-semantic-tokens)
+  (add-hook 'eglot-managed-mode-hook #'my/eglot-disable-semantic-tokens)
   ;; Typing-time indentation belongs to the major mode, as with VS Code's
   ;; default `editor.formatOnType: false'.  Otherwise clangd re-indents the
   ;; line after RET in its own style (LLVM, 2 columns, without .clang-format).
