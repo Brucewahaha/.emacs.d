@@ -104,17 +104,37 @@ earlier run in this buffer is kept; otherwise a default is chosen once."
         (recompile))
     (my/project-compile)))
 
+(defun my/compilation-display-source (buffer alist)
+  "Display BUFFER in an existing editor, preferring one already showing it.
+Create a source split only when there is no usable editor window."
+  (let* ((windows
+          (seq-filter
+           (lambda (window)
+             (and (my/buffer-move-window-p window)
+                  (with-current-buffer (window-buffer window)
+                    (not (derived-mode-p 'eat-mode 'eshell-mode)))))
+           (window-list)))
+         (target
+          (or (seq-find (lambda (window) (eq (window-buffer window) buffer))
+                        windows)
+              (car (seq-sort-by #'window-use-time #'> windows)))))
+    (if target
+        (display-buffer-use-some-window
+         buffer
+         (cons (cons 'some-window (lambda (_buffer _alist) target)) alist))
+      ;; Do not fall back to replacing a terminal or another auxiliary buffer.
+      (let ((split-height-threshold 0))
+        (or (display-buffer-pop-up-window buffer alist)
+            (user-error "No room for a source window; create an editor split first"))))))
+
 (defun my/compilation-reuse-source-window (original msg mk end-mk)
   "Visit compilation locations in an existing source window when possible."
   (let* ((source (marker-buffer mk))
          ;; Scope this rule to the destination, leaving Popper's compilation
-         ;; output placement alone.  Split only if no usable window exists.
+         ;; output placement alone.  Split only if no editor window exists.
          (display-buffer-alist
-          (cons (list (lambda (buffer _action) (eq buffer source))
-                      '(display-buffer-reuse-window
-                        display-buffer-use-some-window
-                        display-buffer-pop-up-window)
-                      '(some-window . mru)
+          (cons (list (lambda (buffer _action) (eq (get-buffer buffer) source))
+                      '(my/compilation-display-source)
                       '(inhibit-same-window . t))
                 display-buffer-alist)))
     (funcall original msg mk end-mk)))

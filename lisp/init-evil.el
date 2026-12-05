@@ -19,33 +19,9 @@ from the rectangle, especially when inserting paired delimiters."
 
 (defun my/close-current-window-buffer (&optional force)
   "Close the selected window's buffer without deleting any windows.
-If another window displays it, only remove it from this window's history.
-Otherwise kill it, asking about unsaved changes unless FORCE is non-nil."
-  (let* ((window (selected-window))
-         (buffer (window-buffer window))
-         (shared (delq window (get-buffer-window-list buffer nil t))))
-    (if shared
-        (progn
-          (switch-to-prev-buffer window t)
-          (when (eq (window-buffer window) buffer)
-            (switch-to-buffer (if (eq buffer (get-buffer "*scratch*"))
-                                  (generate-new-buffer "*scratch*")
-                                (get-buffer-create "*scratch*"))))
-          (unrecord-window-buffer window buffer)
-          (set-window-parameter
-           window 'tab-line-buffers
-           (delq buffer (window-parameter window 'tab-line-buffers))))
-      (if (not force)
-          (kill-buffer buffer)
-        (let ((modified (buffer-modified-p buffer)))
-          (unwind-protect
-              (progn
-                (set-buffer-modified-p nil)
-                (kill-buffer buffer))
-            ;; A query hook can still cancel the kill; preserve its dirty flag.
-            (when (buffer-live-p buffer)
-              (with-current-buffer buffer
-                (set-buffer-modified-p modified)))))))))
+If another window has its tab, only detach it here.  Otherwise kill it,
+asking about unsaved changes unless FORCE is non-nil."
+  (my/close-window-buffer (window-buffer (selected-window)) force))
 
 ;; 2. Evil 核心配置
 (use-package evil
@@ -54,6 +30,7 @@ Otherwise kill it, asking about unsaved changes unless FORCE is non-nil."
   (setq evil-want-integration t)
   (setq evil-want-keybinding nil)
   (setq evil-undo-system 'undo-redo)
+  (setq evil-insert-state-cursor '(hbar . 3))
   ;; 确保 C-u 保持为 Vim 的翻页功能
   (setq evil-want-C-u-scroll t)
   ;; --- 【关键：在 Insert 模式保留 Emacs 快捷键】 ---
@@ -129,12 +106,12 @@ Otherwise kill it, asking about unsaved changes unless FORCE is non-nil."
   (unless (display-graphic-p)
     (send-string-to-terminal "\e[2 q")))
 
-(defun my-terminal-cursor-shape-bar ()
-  "Use a bar cursor in the selected terminal frame."
+(defun my-terminal-cursor-shape-underline ()
+  "Use an underline cursor in the selected terminal frame."
   (unless (display-graphic-p)
-    (send-string-to-terminal "\e[6 q")))
+    (send-string-to-terminal "\e[4 q")))
 
-(add-hook 'evil-insert-state-entry-hook #'my-terminal-cursor-shape-bar)
+(add-hook 'evil-insert-state-entry-hook #'my-terminal-cursor-shape-underline)
 (add-hook 'evil-insert-state-exit-hook #'my-terminal-cursor-shape-block)
 (my-terminal-cursor-shape-block)
 

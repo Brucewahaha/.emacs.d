@@ -63,9 +63,15 @@
   (add-hook 'dired-mode-hook #'auto-revert-mode))
 
 ;; 目录树状视图
+(defun my/dired-subtree-refresh-icons ()
+  "Refresh enabled file icons after inserting a Dired subtree."
+  (when (bound-and-true-p nerd-icons-dired-mode)
+    (nerd-icons-dired--refresh)))
+
 (use-package dired-subtree
   :ensure t
   :after dired
+  :hook (dired-subtree-after-insert . my/dired-subtree-refresh-icons)
   :bind (:map dired-mode-map
               ("<tab>" . dired-subtree-toggle)
               ("TAB" . dired-subtree-toggle)))

@@ -7,10 +7,6 @@
   :hook (after-init . winner-mode))
 
 ;; 2. Popper: 實現 Doom 的 Popup 彈出窗口管理
-(defun my/popper-window-height (window)
-  "Use one third of the frame height for popup WINDOW."
-  (floor (/ (frame-height (window-frame window)) 3)))
-
 (use-package popper
   :ensure t
   :demand t
@@ -33,7 +29,7 @@
           compilation-mode
           grep-mode
           occur-mode))
-  (setq popper-window-height #'my/popper-window-height)
+  (setq popper-window-height 0.33)
   :config
    (popper-mode 1)
    (popper-echo-mode 1)) ; 在底欄提示當前有幾個彈出窗口
@@ -71,9 +67,10 @@
   :bind ("M-o" . ace-window)
   :config
   (setq aw-keys '(?a ?s ?d ?f ?g ?h ?j ?k ?l))
-  (setq aw-scope 'frame))
+  (setq aw-scope 'frame)
+  (set-face-attribute 'aw-leading-char-face nil :height 3.0))
 
-;; 4. Transpose-frame: 旋轉佈局 (Doom 的 SPC w r)
+;; 4. 在普通编辑窗口间搬运 Buffer
 (defun my/buffer-move-window-p (window)
   "Return non-nil if WINDOW is an ordinary buffer-move endpoint."
   (and (window-live-p window)
@@ -124,9 +121,6 @@
       (select-window target)
       (force-mode-line-update t))))
 
-(use-package transpose-frame
-  :ensure t)
-
 ;; 5. 強化 Evil 模式下的窗口快捷鍵 (如果你使用 Evil)
 (with-eval-after-load 'evil
   (define-key evil-normal-state-map (kbd "q")
@@ -134,7 +128,6 @@
   (define-key evil-window-map (kbd "u") 'winner-undo)
   (define-key evil-window-map (kbd "C-r") 'winner-redo)
   (define-key evil-window-map (kbd "o") 'ace-window)
-  (define-key evil-window-map (kbd "m") #'my/move-buffer-to-window)
-  (define-key evil-window-map (kbd "r") 'transpose-frame))
+  (define-key evil-window-map (kbd "m") #'my/move-buffer-to-window))
 
 (provide 'init-window)

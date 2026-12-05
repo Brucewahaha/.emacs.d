@@ -101,10 +101,14 @@ Cache the font list per frame, not globally across daemon displays."
 (global-set-key [tab-line drag-mouse-1] #'my/tab-line-mouse-move-tab)
 (defun my/tab-line-tab-name (buffer buffers)
   "返回 BUFFER 的编号和截断后的标签名称。"
-  (format "%d %s%s"
-          (1+ (seq-position buffers buffer))
-          (tab-line-tab-name-truncated-buffer buffer buffers)
-          (if (and (buffer-file-name buffer) (buffer-modified-p buffer)) " *" "")))
+  (let ((name (tab-line-tab-name-truncated-buffer buffer buffers)))
+    (format "%d %s%s%s"
+            (1+ (seq-position buffers buffer))
+            name
+            (if (and (with-current-buffer buffer (derived-mode-p 'dired-mode))
+                     (not (string-suffix-p "/" name)))
+                "/" "")
+            (if (and (buffer-file-name buffer) (buffer-modified-p buffer)) " *" ""))))
 (defun my/tab-line-tab-name-format (tab tabs)
   "Format TAB and apply semantic faces to Dired and unsaved indicators."
   (let* ((buffer (if (bufferp tab) tab (alist-get 'buffer tab)))
@@ -149,16 +153,55 @@ Cache the font list per frame, not globally across daemon displays."
   (with-selected-window window
     (not (eq (my/special-buffer-p (window-buffer window))
              (my/special-buffer-p buffer)))))
+(defun my/tab-line-buffer-shared-p (buffer window)
+  "Return non-nil if BUFFER has a tab in any window other than WINDOW.
+Include unselected tabs, both buffer groups, and windows on other frames."
+  (catch 'shared
+    (walk-windows
+     (lambda (other)
+       (when (and (not (eq other window))
+                  (with-selected-window other
+                    (memq buffer (tab-line-tabs-window-buffers))))
+         (throw 'shared t)))
+     'no-minibuf t)
+    nil))
+
+(defun my/close-window-buffer (buffer &optional force)
+  "Remove BUFFER's tab from this window, preserving all windows.
+Kill BUFFER only when no other window has a tab for it.  Ask about unsaved
+changes unless FORCE is non-nil; detaching a shared tab never discards edits."
+  (let ((window (selected-window)))
+    (if (my/tab-line-buffer-shared-p buffer window)
+        (progn
+          (when (eq buffer (window-buffer window))
+            (switch-to-prev-buffer window t)
+            (when (eq (window-buffer window) buffer)
+              (switch-to-buffer (if (eq buffer (get-buffer "*scratch*"))
+                                    (generate-new-buffer "*scratch*")
+                                  (get-buffer-create "*scratch*")))))
+          (unrecord-window-buffer window buffer)
+          (set-window-parameter
+           window 'tab-line-buffers
+           (delq buffer (window-parameter window 'tab-line-buffers)))
+          (set-window-parameter window 'tab-line-cache nil)
+          (force-mode-line-update t)
+          t)
+      (with-current-buffer buffer
+        (if (not force)
+            (kill-buffer buffer)
+          (let ((modified (buffer-modified-p buffer)))
+            (unwind-protect
+                (progn
+                  (set-buffer-modified-p nil)
+                  (kill-buffer buffer))
+              ;; A query hook can still cancel the kill; preserve its dirty flag.
+              (when (buffer-live-p buffer)
+                (set-buffer-modified-p modified)))))))))
+
 (defun my/tab-line-close-tab (tab)
-  "关闭 TAB 对应的 Buffer。"
-  (when-let* ((buffer (if (bufferp tab) tab (alist-get 'buffer tab)))
-              (window (selected-window)))
-    (let ((delete-window-p
-           (and (eq buffer (window-buffer window))
-                (= (length (tab-line-tabs-fixed-window-buffers)) 1)
-                (eq (window-deletable-p window) t))))
-      (when (and (kill-buffer buffer) delete-window-p)
-        (delete-window window)))))
+  "Remove TAB from this window, killing its buffer only for the last tab."
+  (when-let ((buffer (if (bufferp tab) tab (alist-get 'buffer tab))))
+    (my/close-window-buffer buffer)))
 (setq tab-line-tabs-function #'my/tab-line-tabs
       tab-line-new-button-show nil
       tab-line-tab-name-function #'my/tab-line-tab-name

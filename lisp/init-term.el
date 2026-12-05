@@ -90,7 +90,7 @@
 (defun my/terminal-update-evil-cursor ()
   "Make Evil Insert and Normal cursors distinct in terminal buffers."
   (when (derived-mode-p 'eat-mode 'eshell-mode)
-    (setq-local cursor-type (if (evil-insert-state-p) '(bar . 4) 'box))))
+    (setq-local cursor-type (if (evil-insert-state-p) '(hbar . 3) 'box))))
 
 (defun my/toggle-terminal-panel-side ()
   "Move the visible terminal panel between the right side and bottom."

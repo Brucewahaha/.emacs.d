@@ -78,7 +78,8 @@
 
 (use-package consult-eglot
   :ensure t
-  :after (eglot consult))
+  :bind (:map search-map
+              ("s" . consult-eglot-symbols)))
 
 (use-package eldoc-box
   :ensure t

@@ -3,6 +3,14 @@
 
 (require 'so-long)
 
+;; Avoid unnecessary fontification when input is already waiting.
+(setq redisplay-skip-fontification-on-input t)
+
+;; Optimize for left-to-right code and prose; keep supported bidi reordering on.
+;; RTL buffers can locally restore automatic direction and bracket handling.
+(setq-default bidi-paragraph-direction 'left-to-right
+              bidi-inhibit-bpa t)
+
 (defcustom my/large-file-size-threshold (* 2 1024 1024)
   "Buffer size in bytes at which automatic heavyweight features are skipped."
   :type 'integer

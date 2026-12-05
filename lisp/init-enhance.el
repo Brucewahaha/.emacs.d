@@ -21,7 +21,10 @@
   (save-place-mode 1)
   (global-auto-revert-mode 1)
   (setq history-length 25
-        auto-revert-interval (if my/windows-p 5 2)))
+        auto-revert-interval (if my/windows-p 5 2)
+        ;; Preserve external clipboard text before a kill replaces it.
+        save-interprogram-paste-before-kill t
+        kill-do-not-save-duplicates t))
 
 (global-set-key (kbd "<f5>") #'revert-buffer)
 
@@ -44,12 +47,14 @@
    (setq dashboard-banner-logo-title "Welcome to Emacs!")
    (setq dashboard-startup-banner 'logo)
    (setq dashboard-projects-backend 'project-el)
+   (setq dashboard-projects-switch-function #'dired)
    (setq dashboard-page-separator "\n────────────────────────────────────────\n")
    (setq dashboard-icon-type 'nerd-icons
          dashboard-display-icons-p #'my/nerd-font-available-p
          dashboard-set-file-icons t)
-   (setq dashboard-items '((recents . 5)
-                            (projects . 10)))
+   (setq dashboard-items '((bookmarks . 10)
+                             (recents . 10)
+                             (projects . 6)))
    (add-hook 'dashboard-after-initialize-hook #'my/dashboard-goto-first-item)
    (dashboard-setup-startup-hook))
 

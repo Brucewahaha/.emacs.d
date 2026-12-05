@@ -15,6 +15,9 @@
 (add-hook 'prog-mode-hook #'visual-line-mode)
 (add-hook 'text-mode-hook #'visual-line-mode)
 
+;; RE Builder accepts regexps directly, without Lisp-string double escaping.
+(setq reb-re-syntax 'string)
+
 ;; 缩进与 Tab
 (defcustom my/indent-width 4
   "Indentation width used when a project states no rule of its own."
