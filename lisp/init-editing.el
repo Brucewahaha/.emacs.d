@@ -66,8 +66,11 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
 ;; carries an 8-column offset.
 (with-eval-after-load 'cc-mode
   (c-add-style "my-bsd" `("bsd" (c-basic-offset . ,my/indent-width)))
+  ;; Match Tree-sitter: indent case and default labels inside the switch.
+  (c-add-style "my-bsd-c++" '("my-bsd" (c-offsets-alist . ((case-label . +)))))
   (setq c-default-style
-        '((java-mode . "java") (awk-mode . "awk") (other . "my-bsd"))))
+        '((java-mode . "java") (awk-mode . "awk")
+          (c++-mode . "my-bsd-c++") (other . "my-bsd"))))
 
 (setq tab-always-indent t)
 

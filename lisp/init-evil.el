@@ -30,7 +30,8 @@ asking about unsaved changes unless FORCE is non-nil."
   (setq evil-want-integration t)
   (setq evil-want-keybinding nil)
   (setq evil-undo-system 'undo-redo)
-  (setq evil-insert-state-cursor '(hbar . 3))
+  (setq evil-normal-state-cursor 'box
+        evil-insert-state-cursor '(bar . 3))
   ;; 确保 C-u 保持为 Vim 的翻页功能
   (setq evil-want-C-u-scroll t)
   ;; --- 【关键：在 Insert 模式保留 Emacs 快捷键】 ---
@@ -75,6 +76,8 @@ asking about unsaved changes unless FORCE is non-nil."
    (define-key evil-normal-state-map (kbd "] b") #'tab-line-switch-to-next-tab)
    (define-key evil-motion-state-map (kbd "[ b") #'tab-line-switch-to-prev-tab)
    (define-key evil-motion-state-map (kbd "] b") #'tab-line-switch-to-next-tab)
+   (keymap-unset evil-motion-state-map "C-6")
+   (keymap-set evil-motion-state-map "C-=" #'evil-switch-to-windows-last-buffer)
    (dotimes (index 9)
      (let ((index (1+ index)))
        (define-key evil-normal-state-map (kbd (format "C-S-%d" index))
@@ -102,16 +105,16 @@ asking about unsaved changes unless FORCE is non-nil."
   
 ;; 3. Evil in terminal
 (defun my-terminal-cursor-shape-block ()
-  "Use a block cursor in the selected terminal frame."
+  "Use a steady block cursor in the selected terminal frame."
   (unless (display-graphic-p)
     (send-string-to-terminal "\e[2 q")))
 
-(defun my-terminal-cursor-shape-underline ()
-  "Use an underline cursor in the selected terminal frame."
+(defun my-terminal-cursor-shape-bar ()
+  "Use a steady vertical bar cursor in the selected terminal frame."
   (unless (display-graphic-p)
-    (send-string-to-terminal "\e[4 q")))
+    (send-string-to-terminal "\e[6 q")))
 
-(add-hook 'evil-insert-state-entry-hook #'my-terminal-cursor-shape-underline)
+(add-hook 'evil-insert-state-entry-hook #'my-terminal-cursor-shape-bar)
 (add-hook 'evil-insert-state-exit-hook #'my-terminal-cursor-shape-block)
 (my-terminal-cursor-shape-block)
 
@@ -120,18 +123,20 @@ asking about unsaved changes unless FORCE is non-nil."
   "Apply terminal-only face overrides to FRAME, never to GUI frames."
   (let ((frame (or frame (selected-frame))))
     (when (and (frame-live-p frame) (not (display-graphic-p frame)))
-      (set-face-attribute 'region frame
-                          :background (if (eq (car custom-enabled-themes) 'chyla-dark)
-                                          "#3e4776" "#555555")
-                          :foreground (if (eq (car custom-enabled-themes) 'chyla-dark)
-                                          'unspecified "white"))
-      (set-frame-parameter frame 'cursor-color
-                           (if (eq (car custom-enabled-themes) 'chyla-dark)
-                               "#FF9800" "#FF0000"))
-      (set-face-attribute 'hl-line frame
-                          :background (if (eq (car custom-enabled-themes) 'chyla-dark)
-                                          "#353b45" "#333333")
-                          :underline nil))))
+      (let ((theme (car custom-enabled-themes)))
+        (if (eq theme 'bluecherry-dark)
+            ;; Clear any frame-local overrides left by the previous theme.
+            (dolist (face '(region hl-line))
+              (face-spec-recalc face frame))
+          (let ((chyla-p (eq theme 'chyla-dark)))
+            (set-face-attribute 'region frame
+                                :background (if chyla-p "#3e4776" "#555555")
+                                :foreground (if chyla-p 'unspecified "white"))
+            (set-face-attribute 'hl-line frame
+                                :background (if chyla-p "#353b45" "#333333")
+                                :underline nil)))
+        (set-frame-parameter frame 'cursor-color
+                             (if (eq theme 'chyla-dark) "#FF9800" "#FF0000"))))))
 
 (add-hook 'tty-setup-hook 'my/fix-terminal-faces)
 (add-hook 'after-init-hook 'my/fix-terminal-faces)

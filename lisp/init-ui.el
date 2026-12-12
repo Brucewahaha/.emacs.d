@@ -76,19 +76,28 @@ Cache the font list per frame, not globally across daemon displays."
 (setq use-short-answers t)
 (setq visible-bell 1)
 
-;; 内置 tab-line：每个 Window 保持独立的普通 Buffer 和特殊 Buffer 标签序列。
+;; 内置 tab-line：每个 Window 的标签按普通 Buffer、Dired 和特殊 Buffer 分组。
 (require 'tab-line)
-(defun my/special-buffer-p (&optional buffer)
-  "判断 BUFFER 是否为名称以星号开头和结尾的特殊 Buffer。"
-  (let ((name (buffer-name (or buffer (current-buffer)))))
-    (and (string-prefix-p "*" name)
-         (string-suffix-p "*" name))))
+(defun my/tab-line-buffer-group (buffer)
+  "Return the tab group for BUFFER."
+  (with-current-buffer buffer
+    (let ((name (buffer-name)))
+      (cond ((derived-mode-p 'dired-mode 'wdired-mode) 'dired)
+            ((and (string-prefix-p "*" name)
+                  (string-suffix-p "*" name)) 'special)
+            (t 'ordinary)))))
+
 (defun my/tab-line-tabs ()
   "返回当前 Window 中与当前 Buffer 同组的标签。"
-  (let ((special-p (my/special-buffer-p)))
+  (let ((group (my/tab-line-buffer-group (window-buffer))))
     (seq-filter (lambda (buffer)
-                  (eq special-p (my/special-buffer-p buffer)))
+                  (eq group (my/tab-line-buffer-group buffer)))
                  (tab-line-tabs-fixed-window-buffers))))
+
+(keymap-set tab-line-mode-map "C-<tab>" #'tab-line-switch-to-next-tab)
+(keymap-set tab-line-mode-map "C-S-<tab>" #'tab-line-switch-to-prev-tab)
+(keymap-set tab-line-mode-map "C-<iso-lefttab>" #'tab-line-switch-to-prev-tab)
+(keymap-set tab-line-mode-map "C-<backtab>" #'tab-line-switch-to-prev-tab)
 
 (defun my/tab-line-mouse-move-tab (event)
   "Reorder tabs in one window while retaining our grouped tab list."
@@ -149,13 +158,12 @@ Cache the font list per frame, not globally across daemon displays."
       (user-error "无法识别 Ctrl+Shift+数字按键"))
     (my/tab-line-switch-to-index (1+ index))))
 (defun my/switch-to-prev-buffer-skip (window buffer _bury-or-kill)
-  "让自动 Buffer 切换停留在当前普通或特殊 Buffer 组内。"
-  (with-selected-window window
-    (not (eq (my/special-buffer-p (window-buffer window))
-             (my/special-buffer-p buffer)))))
+  "Skip BUFFER if it belongs to a different tab group from WINDOW's buffer."
+  (not (eq (my/tab-line-buffer-group (window-buffer window))
+           (my/tab-line-buffer-group buffer))))
 (defun my/tab-line-buffer-shared-p (buffer window)
   "Return non-nil if BUFFER has a tab in any window other than WINDOW.
-Include unselected tabs, both buffer groups, and windows on other frames."
+Include unselected tabs, all buffer groups, and windows on other frames."
   (catch 'shared
     (walk-windows
      (lambda (other)
