@@ -16,7 +16,7 @@
 ;; Keep fallback fonts if this machine uses several GUI environments.
 ;; (setq my/programming-font-families '("JetBrains Mono" "monospace")
 ;;       my/cjk-font-families '("Noto Sans SC" "Microsoft YaHei")
-;;       my/nerd-font-families '("Symbols Nerd Font Mono")
+;;       my/nerd-font-families '("CaskaydiaMono Nerd Font Mono" "CaskaydiaMono NFM" "0xProto Nerd Font Mono")
 ;;       my/symbol-font-families '("Noto Sans Symbols 2" "DejaVu Sans")
 ;;       my/emoji-font-families '("Noto Color Emoji" "Segoe UI Emoji"))
 ;; Font settings apply to GUI frames; terminal fonts are set in the terminal app.
@@ -25,6 +25,21 @@
 ;; Use installed themes. Defaults: chyla-dark and flatfluc.
 ;; (setq my/night-theme 'amaranth-dark
 ;;       my/light-theme 'flatfluc)
+
+;; Cursor preset: default = Normal block / Insert bar, both blink 10 times.
+;; block = steady Normal block / Insert block that blinks indefinitely.
+;; (setq my/cursor-style 'block)
+;; Optional overrides for either preset: nil = steady, 0 = infinite, N = N blinks.
+;; Finite blink counts are GUI-only; in a TTY they use a steady cursor.
+;; (setq my/normal-cursor-blinks nil
+;;       my/insert-cursor-shape 'bar  ; box or bar
+;;       my/insert-cursor-blinks 5)
+
+;; Evil Normal-state leader and shortcuts. This list replaces the defaults.
+;; Bind to a command symbol or use `kbd' to replay a sequence of keys.
+;; (setq my/evil-leader-key "SPC"
+;;       my/evil-leader-bindings `(("f" . ,(kbd "g g V G"))
+;;                                 ("w s" . save-buffer)))
 
 ;; Initial size of each new GUI frame, including daemon clients.
 ;; Width is in character columns; height is in text rows, not pixels.

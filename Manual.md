@@ -46,7 +46,7 @@ M-x 命令名         按 Alt+x，输入命令名称并确认
 | 开发工具（内置） | Eglot、Flymake、Project、Compilation | LSP、诊断、项目管理与编译 |
 | Git | Magit | 查看差异、暂存、提交等 Git 操作 |
 | 缩进与显示 | EditorConfig、Tree-sitter、Whitespace、Indent Bars、Rainbow Delimiters | 项目缩进规则、语法分析、异常空白提示、作用域竖线和彩虹括号 |
-| 窗口与撤销 | Tab Line、Winner（内置）、Popper、Ace Window、Vundo | 标签、布局恢复、临时窗口、窗口选择、撤销历史 |
+| 窗口与撤销 | Tab Line、Tab Bar、Winner（内置）、Popper、Ace Window、Vundo | 标签、布局恢复、临时窗口、窗口选择、撤销历史 |
 | 文件管理 | Dired（内置）、Dired Subtree、Treemacs | 目录操作、展开子目录、项目侧栏 |
 | 终端与远程 | Eat、Eshell / TRAMP（内置）、tramp-rpc | 内置终端及 SSH 远程开发 |
 | 中文输入 | Pyim、Pyim Basedict | 小鹤双拼及基础词库 |
@@ -121,6 +121,7 @@ F3 / M-s h u       高亮当前符号/取消高亮
 - 通常使用空格；Makefile / Go 等保留语言自己的 Tab 规则。
 - C/C++ 默认 BSD / Allman 风格，输入 `:`、`;` 不重新缩进当前行。
 - C++ 的 `case` 和 `default` 在 `switch` 内缩进一级。
+- Python 的 `Tab` / `Shift+Tab` 按 `python-indent-offset` 进退一级，默认 4 格；文件里已有的 Tab 字符仍按 Python 的 8 列制表位显示。
 - Corfu 菜单打开时，代码中的 `S-TAB` 仍退缩进；候选用 `C-n/C-p` 选择。
 - 输入 2 个字符后等待约 0.2 秒自动补全；Cape 文本候选只扫描当前 Buffer。
 - 代码模板：`M-x yas-expand` 展开，或 `C-c & C-s` 选择插入。
@@ -131,7 +132,8 @@ F3 / M-s h u       高亮当前符号/取消高亮
 
 - 普通空格不显示圆点，不专门标记行尾空白；保留 Tab 和特定混用提示。
 - 缩进竖线高亮当前语法作用域；在行首空白处也按本行语句判断作用域。
-- 普通模式自动配对括号；Lisp / Scheme 由 Paredit 管理。
+- 通常由 Electric Pair 自动配对括号，Lisp / Scheme 由 Paredit 管理，minibuffer 不自动配对。匹配括号的高亮在空闲 0.05 秒后更新。
+- 上下移动时尽量在光标与窗口上下边缘之间保留 5 行，文件首尾和很矮的分屏除外。
 - Lisp 中保留 `M-s` 搜索前缀；`C-c s` 去掉当前表达式外层结构、保留内容。
 
 主题及字体的具体设置见[环境与维护](#环境与维护)。
@@ -142,11 +144,15 @@ F3 / M-s h u       高亮当前符号/取消高亮
 
 ### 标签与退出
 
+分屏内的 `tab-line` 切换 Buffer；顶部 `tab-bar` 切换整套分屏布局。两个 `×` 分别关闭所在层的标签。
+
 ```text
 [b / ]b             按当前窗口的标签顺序切换 Buffer
 Ctrl+Tab / Ctrl+Shift+Tab  切到当前窗口同组的下一个／上一个标签
 Ctrl+=              在当前窗口最近使用的两个 Buffer 间来回切换，可跨组
 Ctrl+Shift+1..9      跳到第 1–9 个标签，需要系统和终端支持
+C-x t 2 / C-x t r    新建布局标签／重命名当前布局
+C-x t o / C-x t 0    切换到下一个布局／关闭当前布局
 :q / ZQ / 标签 ×    关闭当前窗口的标签，保留分屏
 :wq / :x / ZZ       保存并关闭标签；:x / ZZ 仅在修改后保存
 :qa / :wqa          退出 Emacs/保存后退出
@@ -183,7 +189,9 @@ C-w c / C-x 0      删除分屏、保留 Buffer；也可隐藏终端面板
 - `C-u M-o`：交换两个窗口正在显示的 Buffer，不是搬运标签。
 - Ace Window 提示字母使用 3 倍相对字号；TTY 字号仍受终端控制。
 - 每个窗口分别保留标签序列，普通 Buffer、Dired 和 `*特殊 Buffer*` 各自分组；用 `C-x b` 可跨组按名称切换。
-- 当前／悬停标签为浅灰底黑字，无立体边框；鼠标左键可在同一窗口内拖动排序。
+- 当前标签为浅灰底黑字，无外框；鼠标左键可在同一窗口内拖动排序。
+- 顶部 `tab-bar` 使用同样的编号、`|` 分隔和配色，底部分割线止于末尾的 `|`。
+- GUI 中悬停在任一层的未选中标签上时，蓝灰色背景覆盖整个标签；鼠标移到原生关闭按钮上时，按钮单独凸起。
 - Dired 标签以 `/` 结尾；上下级目录导航沿用原槽位，已有目标标签则保留其位置。
 
 `C-x 3` / `C-w v` 新分屏初始显示当前 Buffer，只带该 Buffer 的标签；原窗口仍保留它。
@@ -420,6 +428,7 @@ q                  退出 Dired 窗口
 ```text
 i / a / Esc        插入/光标后插入/返回普通状态
 v / V / C-v        字符/行/矩形可视选区
+SPC f              在普通状态全选当前 Buffer，等同 ggVG
 u / C-r            撤销/重做，使用内置 undo-redo 后端
 C-x u              Vundo 可视化撤销历史
 y                  复制可视选区
@@ -429,6 +438,8 @@ cs"' / ds"         将双引号改成单引号/删除双引号
 ```
 
 > Visual `p` 会改变下一次默认粘贴内容。连续用同一段文字替换多个选区时，用大写 `P`。
+
+Doom Modeline 在当前窗口使用有色背景和深色粗体显示 Evil 状态：Normal 绿、Insert 蓝、Visual 琥珀、Replace 红。Windows 也使用这些文字标签。
 
 ### 矩形编辑
 
@@ -577,11 +588,18 @@ Tree-sitter grammar 与平台和 ABI 绑定，不能跨机器直接同步 `tree-
 | `my/buffer-font-height` | GUI 正文字号，共享默认 140，即 14 pt |
 | `my/ui-font-height` | GUI 状态栏、标签、Header Line、minibuffer 等字号，默认 130 |
 | `my/night-theme` / `my/light-theme` | 深色／浅色主题 |
+| `my/cursor-style` | `default`：Normal 方块、Insert 竖线，均闪 10 次；`block`：Normal 方块不闪、Insert 方块持续闪 |
+| `my/normal-cursor-blinks` / `my/insert-cursor-blinks` | 覆盖预设的闪烁次数：`nil` 不闪、`0` 持续闪、正整数为闲置后闪烁的次数 |
+| `my/insert-cursor-shape` | 覆盖 Insert 光标形状：`box` 方块或 `bar` 竖线 |
+| `my/evil-leader-key` / `my/evil-leader-bindings` | Normal 状态的 Leader 键和绑定列表，默认 `SPC`、`f` 全选；本机列表替换默认列表 |
 | `my/initial-frame-settings` | 新 GUI Frame 的初始尺寸或最大化 |
 | `my/org-directory` | 本机 Org 文件目录 |
 | `my/extra-exec-paths` / `my/preferred-shell` | 额外工具路径／Eat 使用的 Shell |
 
 字体设置不控制系统标题栏，也不改变终端自身字体。修改后建议重启，daemon 也需要重启。
+
+光标有限次闪烁仅在 GUI 生效；TTY 中会用常亮光标，持续闪烁取决于终端支持。
+Leader 可绑定命令或用 `kbd` 重放按键序列，示例见 [local.example.el](local.example.el)。Insert 的空格照常输入，Dired 等模式已有的专用空格绑定优先。
 
 GUI 初始尺寸示例，宽高单位为列／行：
 
@@ -602,7 +620,6 @@ GUI 初始尺寸示例，宽高单位为列／行：
 C-c t t                    在配置的深色/浅色主题之间切换
 M-x describe-char          查看光标处普通字符的实际字体与 face
 M-x set-frame-font         临时比较其他字体
-M-x nerd-icons-install-fonts   下载/安装图标字体；Windows 下载后仍需手动安装
 ```
 
 | 主题 | GUI 背景定制 | 其他定制 |
@@ -612,7 +629,8 @@ M-x nerd-icons-install-fonts   下载/安装图标字体；Windows 下载后仍�
 | Amaranth Dark | `#282c34` | 保留主题语法配色 |
 
 - GUI 背景定制不直接覆盖 TTY 背景；TTY 的 Chyla 选区、当前行和光标色有单独修正。
-- Windows 保留 Doom Modeline，但关闭其图标及标签栏图标关闭按钮，改用文字／`x`。
+- GUI 正文优先使用 CaskaydiaMono，中文优先使用 Maple Mono Normal NF CN。字体候选列表可在 `local.el` 覆盖，按顺序选择已安装的字体。
+- Doom Modeline 图标依次查找 `CaskaydiaMono Nerd Font Mono`、`CaskaydiaMono NFM`（Windows 短名称）、`0xProto Nerd Font Mono`，找不到时回退到文字。标签栏关闭按钮由 Emacs 选择原生图像或 `x`。
 - Dired 使用 `nerd-icons-dired`；Treemacs 当前使用自带图片主题，外观不同是正常的。
 - 普通 Unicode 符号、Emoji 与 Nerd Font 图标采用不同字体，不应一律替换成图标字体。
 

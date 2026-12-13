@@ -32,7 +32,7 @@
             (lambda () (setq gc-cons-threshold (* 128 1024 1024)))))
 
 ;; --- 界面与增强 ---
-(require 'init-ui)        ; 合并了原 gui-frames 和 themes
+(require 'init-ui)        ; 字体、主题、状态栏及 init-tabs
 (require 'init-enhance)   ; 核心补全架构 (Vertico/Consult)
 (require 'init-window)    ; 窗口管理
 (require 'init-tools)     ; 各种小工具 (Helpful/Avy/Ace-window)

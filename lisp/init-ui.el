@@ -3,7 +3,7 @@
 (setq confirm-kill-emacs #'yes-or-no-p
       use-dialog-box nil)
 (defcustom my/programming-font-families
-  '("CaskaydiaMono Nerd Font Mono" "0xProto Nerd Font Mono" "Cascadia Mono" "JetBrains Mono"
+  '("CaskaydiaMono Nerd Font Mono" "CaskaydiaMono NFM" "0xProto Nerd Font Mono" "Cascadia Mono" "JetBrains Mono"
     "Menlo" "Monaco" "Consolas" "Liberation Mono"
     "DejaVu Sans Mono" "monospace")
   "Preferred programming font families, ordered by preference."
@@ -19,7 +19,7 @@
   :type '(repeat string)
   :group 'faces)
 (defcustom my/nerd-font-families
-  '("Symbols Nerd Font Mono" "CaskaydiaMono Nerd Font Mono" "0xProto Nerd Font Mono")
+  '("CaskaydiaMono Nerd Font Mono" "CaskaydiaMono NFM" "0xProto Nerd Font Mono")
   "Font families that provide the Nerd Font private-use glyphs."
   :type '(repeat string)
   :group 'faces)
@@ -75,217 +75,31 @@ Cache the font list per frame, not globally across daemon displays."
 (column-number-mode t)
 (setq use-short-answers t)
 (setq visible-bell 1)
+(setq scroll-margin 5
+      maximum-scroll-margin 0.5
+      scroll-conservatively 5)
+(setopt show-paren-delay 0.05)
 
-;; 内置 tab-line：每个 Window 的标签按普通 Buffer、Dired 和特殊 Buffer 分组。
-(require 'tab-line)
-(defun my/tab-line-buffer-group (buffer)
-  "Return the tab group for BUFFER."
-  (with-current-buffer buffer
-    (let ((name (buffer-name)))
-      (cond ((derived-mode-p 'dired-mode 'wdired-mode) 'dired)
-            ((and (string-prefix-p "*" name)
-                  (string-suffix-p "*" name)) 'special)
-            (t 'ordinary)))))
+(require 'init-tabs)
 
-(defun my/tab-line-tabs ()
-  "返回当前 Window 中与当前 Buffer 同组的标签。"
-  (let ((group (my/tab-line-buffer-group (window-buffer))))
-    (seq-filter (lambda (buffer)
-                  (eq group (my/tab-line-buffer-group buffer)))
-                 (tab-line-tabs-fixed-window-buffers))))
-
-(keymap-set tab-line-mode-map "C-<tab>" #'tab-line-switch-to-next-tab)
-(keymap-set tab-line-mode-map "C-S-<tab>" #'tab-line-switch-to-prev-tab)
-(keymap-set tab-line-mode-map "C-<iso-lefttab>" #'tab-line-switch-to-prev-tab)
-(keymap-set tab-line-mode-map "C-<backtab>" #'tab-line-switch-to-prev-tab)
-
-(defun my/tab-line-mouse-move-tab (event)
-  "Reorder tabs in one window while retaining our grouped tab list."
-  (interactive "e")
-  ;; The built-in drag command checks the function's identity, although our
-  ;; grouped list uses exactly the same window-local ordering underneath.
-  (let ((tab-line-tabs-function #'tab-line-tabs-fixed-window-buffers))
-    (tab-line-mouse-move-tab event)))
-
-(global-set-key [tab-line drag-mouse-1] #'my/tab-line-mouse-move-tab)
-(defun my/tab-line-tab-name (buffer buffers)
-  "返回 BUFFER 的编号和截断后的标签名称。"
-  (let ((name (tab-line-tab-name-truncated-buffer buffer buffers)))
-    (format "%d %s%s%s"
-            (1+ (seq-position buffers buffer))
-            name
-            (if (and (with-current-buffer buffer (derived-mode-p 'dired-mode))
-                     (not (string-suffix-p "/" name)))
-                "/" "")
-            (if (and (buffer-file-name buffer) (buffer-modified-p buffer)) " *" ""))))
-(defun my/tab-line-tab-name-format (tab tabs)
-  "Format TAB and apply semantic faces to Dired and unsaved indicators."
-  (let* ((buffer (if (bufferp tab) tab (alist-get 'buffer tab)))
-         (selected-p (if (bufferp tab)
-                         (eq buffer (window-buffer))
-                       (alist-get 'selected tab)))
-         (name (if buffer
-                   (funcall tab-line-tab-name-function buffer tabs)
-                 (alist-get 'name tab)))
-         (display-name (string-replace "%" "%%" name))
-         (formatted (tab-line-tab-name-format-default tab tabs)))
-    (when (and buffer (not selected-p)
-                (with-current-buffer buffer (derived-mode-p 'dired-mode)))
-      (add-face-text-property 0 (length display-name)
-                              'font-lock-comment-face nil formatted))
-    (when (and buffer (buffer-file-name buffer) (buffer-modified-p buffer))
-      ;; A warning foreground can be indistinguishable from the selection
-      ;; background (e.g. Chyla).  Keep the selected face's color pair.
-      (add-face-text-property 0 (length display-name)
-                              (if selected-p '(:weight bold) 'warning)
-                              nil formatted))
-    formatted))
-(defun my/tab-line-switch-to-index (index)
-  "跳转到当前 Window 标签栏中的第 INDEX 个 Buffer。"
-  (interactive "p")
-  (if-let ((buffer (nth (1- index) (my/tab-line-tabs))))
-      (switch-to-buffer buffer)
-    (user-error "当前标签栏没有第 %d 个标签" index)))
-(defun my/tab-line-switch-to-control-shift-index ()
-  "按 Ctrl+Shift+数字跳转到当前 Window 标签栏中的对应 Buffer。"
-  (interactive)
-  (let* ((event (event-basic-type last-command-event))
-         (index (cond ((and (characterp event) (<= ?1 event ?9))
-                       (- event ?1))
-                      ((characterp event)
-                       (seq-position "!@#$%^&*(" event)))))
-    (unless index
-      (user-error "无法识别 Ctrl+Shift+数字按键"))
-    (my/tab-line-switch-to-index (1+ index))))
-(defun my/switch-to-prev-buffer-skip (window buffer _bury-or-kill)
-  "Skip BUFFER if it belongs to a different tab group from WINDOW's buffer."
-  (not (eq (my/tab-line-buffer-group (window-buffer window))
-           (my/tab-line-buffer-group buffer))))
-(defun my/tab-line-buffer-shared-p (buffer window)
-  "Return non-nil if BUFFER has a tab in any window other than WINDOW.
-Include unselected tabs, all buffer groups, and windows on other frames."
-  (catch 'shared
-    (walk-windows
-     (lambda (other)
-       (when (and (not (eq other window))
-                  (with-selected-window other
-                    (memq buffer (tab-line-tabs-window-buffers))))
-         (throw 'shared t)))
-     'no-minibuf t)
-    nil))
-
-(defun my/close-window-buffer (buffer &optional force)
-  "Remove BUFFER's tab from this window, preserving all windows.
-Kill BUFFER only when no other window has a tab for it.  Ask about unsaved
-changes unless FORCE is non-nil; detaching a shared tab never discards edits."
-  (let ((window (selected-window)))
-    (if (my/tab-line-buffer-shared-p buffer window)
-        (progn
-          (when (eq buffer (window-buffer window))
-            (switch-to-prev-buffer window t)
-            (when (eq (window-buffer window) buffer)
-              (switch-to-buffer (if (eq buffer (get-buffer "*scratch*"))
-                                    (generate-new-buffer "*scratch*")
-                                  (get-buffer-create "*scratch*")))))
-          (unrecord-window-buffer window buffer)
-          (set-window-parameter
-           window 'tab-line-buffers
-           (delq buffer (window-parameter window 'tab-line-buffers)))
-          (set-window-parameter window 'tab-line-cache nil)
-          (force-mode-line-update t)
-          t)
-      (with-current-buffer buffer
-        (if (not force)
-            (kill-buffer buffer)
-          (let ((modified (buffer-modified-p buffer)))
-            (unwind-protect
-                (progn
-                  (set-buffer-modified-p nil)
-                  (kill-buffer buffer))
-              ;; A query hook can still cancel the kill; preserve its dirty flag.
-              (when (buffer-live-p buffer)
-                (set-buffer-modified-p modified)))))))))
-
-(defun my/tab-line-close-tab (tab)
-  "Remove TAB from this window, killing its buffer only for the last tab."
-  (when-let ((buffer (if (bufferp tab) tab (alist-get 'buffer tab))))
-    (my/close-window-buffer buffer)))
-(setq tab-line-tabs-function #'my/tab-line-tabs
-      tab-line-new-button-show nil
-      tab-line-tab-name-function #'my/tab-line-tab-name
-      tab-line-tab-name-format-function #'my/tab-line-tab-name-format
-      tab-line-separator (propertize "|" 'face 'tab-line)
-      tab-line-tab-face-functions '(tab-line-tab-face-modified
-                                    my/tab-line-tab-face-current-highlight)
-      tab-line-close-tab-function #'my/tab-line-close-tab
-      switch-to-prev-buffer-skip #'my/switch-to-prev-buffer-skip)
-(defun my/tab-line-tab-face-current-highlight
-    (tab _tabs face buffer-p selected-p)
-  "Apply the theme's hover highlight to the selected TAB."
-  (when selected-p
-    (let ((buffer (if buffer-p tab (alist-get 'buffer tab))))
-      (setq face
-            `(:inherit (tab-line-highlight
-                        ,(if (and buffer (buffer-file-name buffer)
-                                  (buffer-modified-p buffer))
-                             face
-                           'tab-line-tab-inactive))))))
-  face)
-(defun my/set-tab-line-close-button (icon)
-  "将标签关闭按钮设置为 ICON。"
-  (setq tab-line-close-button
-        (propertize (concat " " icon)
-                    'rear-nonsticky nil
-                    'face '(:height 0.85)
-                    'keymap tab-line-tab-close-map
-                    'mouse-face 'tab-line-close-highlight
-                    'help-echo "关闭标签")))
-;; Start with a font-independent fallback; graphical frames upgrade it below.
-(my/set-tab-line-close-button "x")
 (defun my/setup-icons ()
-  "Configure compact UI icons for the selected graphical frame.
-Windows keeps text fallbacks in the mode-line and tab-line because its font
-metrics can clip Nerd Font glyphs there.  Other uses of Nerd Font stay enabled."
-  (let* ((nerd-enabled (and (my/nerd-font-available-p)
-                            (fboundp 'nerd-icons-mdicon)))
-         (compact-icons-enabled (and nerd-enabled (not my/windows-p))))
-    (setq doom-modeline-icon compact-icons-enabled
-          doom-modeline-major-mode-icon compact-icons-enabled
-          doom-modeline-check-icon compact-icons-enabled
+  "Use the installed Nerd Font for icons, falling back to text if absent."
+  (let ((family (my/available-font my/nerd-font-families)))
+    (when family
+      (setq nerd-icons-font-family family))
+    (setq doom-modeline-icon (and family (featurep 'nerd-icons))
+          doom-modeline-major-mode-icon doom-modeline-icon
+          doom-modeline-check-icon doom-modeline-icon
           doom-modeline-unicode-fallback nil)
-    (my/set-tab-line-close-button
-     (if compact-icons-enabled
-         (nerd-icons-mdicon "nf-md-close_thick")
-       "x"))
     (force-mode-line-update t)))
-(with-eval-after-load 'nerd-icons
-  (my/setup-icons))
-(global-tab-line-mode 1)
-
-(defun my/tab-line-remove-borders ()
-  "Remove Tab Line borders and use a flat light-gray highlight."
-  (interactive)
-  (dolist (face '(tab-line tab-line-tab tab-line-tab-current
-                   tab-line-tab-inactive tab-line-tab-modified
-                   tab-line-highlight tab-line-close-highlight))
-    (set-face-attribute face nil :box nil))
-  (set-face-attribute 'tab-line-highlight nil
-                      :background "grey85" :foreground "black" :box nil)
-  (tab-line-force-update t))
-
-(defun my/reset-tab-line-faces ()
-  "Clear old direct Tab Line face attributes before loading a theme."
-  (dolist (face '(tab-line tab-line-tab tab-line-tab-current
-                   tab-line-tab-inactive tab-line-tab-modified
-                   tab-line-highlight tab-line-close-highlight))
-    (face-spec-reset-face face)))
 
 (defun my/apply-ui-font-size ()
   "Apply `my/ui-font-height' to interface text faces."
   (dolist (face '(mode-line mode-line-active mode-line-inactive
                   header-line header-line-highlight
                   tab-line tab-line-tab tab-line-tab-current
-                  tab-line-tab-inactive tooltip))
+                  tab-line-tab-inactive tab-bar tab-bar-tab
+                  tab-bar-tab-inactive tooltip))
     (when (facep face)
       (set-face-attribute face nil :height my/ui-font-height))))
 
@@ -298,7 +112,8 @@ metrics can clip Nerd Font glyphs there.  Other uses of Nerd Font stay enabled."
 
 ;; 3. 插件：图标库与状态栏
 (use-package nerd-icons
-  :ensure t)
+  :ensure t
+  :config (my/setup-icons))
 (use-package nerd-icons-dired
   :ensure t
   :hook (dired-mode . my/nerd-icons-dired-maybe-enable))
@@ -308,38 +123,39 @@ metrics can clip Nerd Font glyphs there.  Other uses of Nerd Font stay enabled."
     (nerd-icons-dired-mode 1)))
 (use-package doom-modeline
   :ensure t
-  :init (doom-modeline-mode 1)
+  :init
+  (setq doom-modeline-modal-icon nil)
+  (doom-modeline-mode 1)
   :config
-  (my/setup-icons))
+  (dolist (entry '((normal . "#8FCE8D")
+                   (insert . "#86B7FF")
+                   (visual . "#EFBA65")
+                   (replace . "#FF8F91")
+                   (motion . "#B6BDCA")
+                   (emacs . "#B6BDCA")
+                   (operator . "#B6BDCA")))
+    (custom-set-faces
+     `(,(intern (format "doom-modeline-evil-%s-state" (car entry)))
+       ((t (:background ,(cdr entry) :foreground "#18282E" :weight bold)))))))
 
 
 ;; 4. 字体设置
 (defun my/setup-font ()
   (interactive)
   (set-face-attribute 'default nil :height my/buffer-font-height)
-  (let* ((cjk-font-scale 0.9)
-          ;; 英文/基础字体
-          (efl my/programming-font-families)
-         ;; 中文字体
-          (cfl my/cjk-font-families)
-         ;; 标准符号、Emoji 与 Nerd Font PUA 使用不同字体。
-          (symfl my/symbol-font-families)
-          (emjfl my/emoji-font-families)
-          (nerdfl my/nerd-font-families)
-         
-         (ef (my/available-font efl))
-         (cf (my/available-font cfl))
-         (symf (my/available-font symfl))
-         (emjf (my/available-font emjfl))
-         (nerdf (my/available-font nerdfl)))
+  (let ((ef (my/available-font my/programming-font-families))
+        (cf (my/available-font my/cjk-font-families))
+        (symf (my/available-font my/symbol-font-families))
+        (emjf (my/available-font my/emoji-font-families))
+        (nerdf (my/available-font my/nerd-font-families)))
     ;; A. 设置默认字体
     (when ef
       (set-face-attribute 'default nil :family ef))
     ;; B. 设置中文字体 (han 字符集)
-     (when cf
-       (set-fontset-font t 'han (font-spec :family cf))
-       (set-fontset-font t 'cjk-misc (font-spec :family cf))
-       (setq face-font-rescale-alist `((,cf . ,cjk-font-scale))))
+    (when cf
+      (set-fontset-font t 'han (font-spec :family cf))
+      (set-fontset-font t 'cjk-misc (font-spec :family cf))
+      (setf (alist-get cf face-font-rescale-alist nil nil #'equal) 0.9))
     ;; C. 标准 Unicode 符号。Org Modern 的星号、列表和复选框位于此处。
     (when symf
       (set-fontset-font t 'symbol (font-spec :family symf))
@@ -351,7 +167,8 @@ metrics can clip Nerd Font glyphs there.  Other uses of Nerd Font stay enabled."
       (set-fontset-font t '(#x1f000 . #x1faff) (font-spec :family emjf)))
     ;; E. Nerd Font 仅负责私用区图标。
     (when nerdf
-      (set-fontset-font t '(#xe000 . #xf8ff) (font-spec :family nerdf)))))
+      (set-fontset-font t '(#xe000 . #xf8ff) (font-spec :family nerdf))
+      (set-fontset-font t '(#xf0001 . #xf1af0) (font-spec :family nerdf)))))
 
 (defcustom my/night-theme 'chyla-dark
   "Theme to load at startup and use as the night theme."
@@ -366,7 +183,7 @@ metrics can clip Nerd Font glyphs there.  Other uses of Nerd Font stay enabled."
   :group 'faces)
 
 (defun my/after-enable-theme (theme)
-  "Reapply font and Tab Line adjustments after THEME is enabled.
+  "Reapply font and tab adjustments after THEME is enabled.
 Runs for every theme switch, including `M-x load-theme' and `consult-theme'."
   ;; `user' and `use-package' are settings pseudo-themes, not color themes.
   (unless (memq theme '(user use-package))
@@ -394,7 +211,7 @@ Runs for every theme switch, including `M-x load-theme' and `consult-theme'."
          '(default ((((type graphic)) (:background "#282c34" :foreground "#e4e4ef"))
                     (t (:background "#000000" :foreground "#e4e4ef")))))))
     (my/setup-font)
-    (my/tab-line-remove-borders)
+    (my/apply-tab-faces)
     (my/apply-ui-font-size)))
 
 (add-hook 'enable-theme-functions #'my/after-enable-theme)
@@ -403,7 +220,7 @@ Runs for every theme switch, including `M-x load-theme' and `consult-theme'."
   "Enable THEME after disabling every currently active theme."
   (dolist (enabled-theme (copy-sequence custom-enabled-themes))
     (disable-theme enabled-theme))
-  (my/reset-tab-line-faces)
+  (my/reset-tab-faces)
   (load-theme theme t))
 
 (defun my/toggle-theme ()

@@ -83,6 +83,8 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
                              (> (symbol-value variable) 0))
                     (symbol-value variable)))
                 my/indent-offset-variables)
+      ;; Python displays literal tabs at 8 columns even with 4-space indentation.
+      (and (derived-mode-p 'python-base-mode) python-indent-offset)
       tab-width))
 
 (defun my/tab-dwim ()

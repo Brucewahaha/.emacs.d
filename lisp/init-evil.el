@@ -23,6 +23,42 @@ If another window has its tab, only detach it here.  Otherwise kill it,
 asking about unsaved changes unless FORCE is non-nil."
   (my/close-window-buffer (window-buffer (selected-window)) force))
 
+(defvar my/cursor-style 'default
+  "Cursor preset: `default' for the usual GUI blinking, or `block'.")
+
+(defvar my/normal-cursor-blinks (unless (eq my/cursor-style 'block) 10)
+  "Normal cursor blink count: nil for steady, 0 for infinite, or a positive count.")
+
+(defvar my/insert-cursor-shape (if (eq my/cursor-style 'block) 'box 'bar)
+  "Insert cursor shape: `box' or `bar'.")
+
+(defvar my/insert-cursor-blinks (if (eq my/cursor-style 'block) 0 10)
+  "Insert cursor blink count: nil for steady, 0 for infinite, or a positive count.")
+
+(defun my/sync-cursor-blinking (&optional state buffer)
+  "Apply cursor settings when Evil refreshes STATE in the selected BUFFER."
+  (when (eq (get-buffer (or buffer (current-buffer))) (window-buffer))
+    (let* ((insertp (eq (or state evil-state) 'insert))
+           (blinks (if insertp my/insert-cursor-blinks my/normal-cursor-blinks)))
+      (cond
+       ((display-graphic-p)
+        (when blinks
+          (setq blink-cursor-blinks blinks))
+        (unless (eq blink-cursor-mode (not (null blinks)))
+          (blink-cursor-mode (if blinks 1 -1))))
+       ((not noninteractive)
+        ;; DECSCUSR supports steady or continuous blinking, but no finite count.
+        (let* ((barp (and insertp (eq my/insert-cursor-shape 'bar)))
+               (steady-shape (if barp 6 2)))
+          (send-string-to-terminal
+           (format "\e[%d q" (if (eq blinks 0) (1- steady-shape) steady-shape)))))))))
+
+(defvar my/evil-leader-key "SPC"
+  "Key that starts leader bindings in Evil Normal state.")
+
+(defvar my/evil-leader-bindings '(("f" . my/evil-select-buffer-lines))
+  "Alist of Normal state leader shortcuts and their commands or keyboard macros.")
+
 ;; 2. Evil 核心配置
 (use-package evil
   :ensure t
@@ -31,7 +67,17 @@ asking about unsaved changes unless FORCE is non-nil."
   (setq evil-want-keybinding nil)
   (setq evil-undo-system 'undo-redo)
   (setq evil-normal-state-cursor 'box
-        evil-insert-state-cursor '(bar . 3))
+        evil-insert-state-cursor (if (eq my/insert-cursor-shape 'box) 'box '(bar . 3)))
+  (setq evil-normal-state-tag " NORMAL "
+        evil-insert-state-tag " INSERT "
+        evil-visual-char-tag " VISUAL "
+        evil-visual-line-tag " V-LINE "
+        evil-visual-screen-line-tag " V-SCREEN "
+        evil-visual-block-tag " V-BLOCK "
+        evil-replace-state-tag " REPLACE "
+        evil-motion-state-tag " MOTION "
+        evil-emacs-state-tag " EMACS "
+        evil-operator-state-tag " OPERATOR ")
   ;; 确保 C-u 保持为 Vim 的翻页功能
   (setq evil-want-C-u-scroll t)
   ;; --- 【关键：在 Insert 模式保留 Emacs 快捷键】 ---
@@ -39,7 +85,20 @@ asking about unsaved changes unless FORCE is non-nil."
   (setq evil-disable-insert-state-bindings t)
 
   :config
+  (advice-add 'evil-refresh-cursor :after #'my/sync-cursor-blinking)
   (evil-mode 1)
+  (evil-define-command my/evil-select-buffer-lines ()
+    "Select the entire accessible buffer in Visual Line state, like ggVG."
+    :repeat nil
+    (interactive)
+    (evil-goto-first-line nil)
+    (evil-visual-line)
+    (evil-goto-line nil))
+  (evil-set-leader 'normal (kbd my/evil-leader-key))
+  (dolist (binding my/evil-leader-bindings)
+    (evil-global-set-key 'normal
+                         (kbd (concat "<leader> " (car binding)))
+                         (cdr binding)))
   (advice-add 'evil-cleanup-insert-state :around
               #'my/evil-block-insert-without-reindent)
    ;; Keep single-buffer Vim quit commands from escalating to frame/Emacs exit.
@@ -103,21 +162,6 @@ asking about unsaved changes unless FORCE is non-nil."
       (kbd "K") #'eldoc
       (kbd "g r") #'xref-find-references)))
   
-;; 3. Evil in terminal
-(defun my-terminal-cursor-shape-block ()
-  "Use a steady block cursor in the selected terminal frame."
-  (unless (display-graphic-p)
-    (send-string-to-terminal "\e[2 q")))
-
-(defun my-terminal-cursor-shape-bar ()
-  "Use a steady vertical bar cursor in the selected terminal frame."
-  (unless (display-graphic-p)
-    (send-string-to-terminal "\e[6 q")))
-
-(add-hook 'evil-insert-state-entry-hook #'my-terminal-cursor-shape-bar)
-(add-hook 'evil-insert-state-exit-hook #'my-terminal-cursor-shape-block)
-(my-terminal-cursor-shape-block)
-
 ;; 强制设置 region 在终端下的颜色
 (defun my/fix-terminal-faces (&optional frame)
   "Apply terminal-only face overrides to FRAME, never to GUI frames."
