@@ -20,14 +20,14 @@
               ("/" . treemacs-advanced-helpful-hydra)))
 
 (defun my/treemacs-display-current-project ()
-  "在 Treemacs 中只显示当前项目根目录。"
+  "Show only the current project root in Treemacs."
   (interactive)
   (treemacs-add-and-display-current-project-exclusively)
   (when (eq (treemacs-current-visibility) 'exists)
     (treemacs-select-window)))
 
 (defun my/treemacs-visible-window ()
-  "返回当前 Frame 中可见的 Treemacs Window。"
+  "Return the visible Treemacs window on the current frame."
   (seq-find (lambda (window)
               (with-current-buffer (window-buffer window)
                 (derived-mode-p 'treemacs-mode)))
@@ -38,23 +38,23 @@
   (interactive)
   (require 'treemacs)
   (if (derived-mode-p 'treemacs-mode)
-      (if-let ((window (get-mru-window nil nil t t)))
+      (if-let* ((window (get-mru-window nil nil t t)))
           (select-window window)
         (user-error "没有可切换的编辑窗口"))
-    (if-let ((window (my/treemacs-visible-window)))
+    (if-let* ((window (my/treemacs-visible-window)))
         (select-window window)
       (my/treemacs-display-current-project))))
 
 (defun my/treemacs-close ()
   "Close the visible Treemacs sidebar in the selected frame."
   (interactive)
-  (if-let ((window (my/treemacs-visible-window)))
+  (if-let* ((window (my/treemacs-visible-window)))
       (with-selected-window window
         (treemacs-quit))
     (user-error "当前 Frame 没有可见的 Treemacs")))
 
 (defun my/treemacs-open-or-enter ()
-  "进入当前目录为 Treemacs 根，或直接打开当前文件。"
+  "Use the directory at point as the Treemacs root, or open the file."
   (interactive)
   (let ((button (treemacs-current-button)))
     (pcase (and button (treemacs-button-get button :state))

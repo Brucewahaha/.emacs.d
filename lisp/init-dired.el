@@ -44,7 +44,8 @@
             (force-mode-line-update t))))
       result)))
 
-;; 基础行为
+;;; Directory navigation
+
 (use-package dired
   :ensure nil
   :defer t
@@ -62,7 +63,8 @@
         wdired-allow-to-change-permissions t)
   (add-hook 'dired-mode-hook #'auto-revert-mode))
 
-;; 目录树状视图
+;;; Inline subdirectories
+
 (defun my/dired-subtree-refresh-icons ()
   "Refresh enabled file icons after inserting a Dired subtree."
   (when (bound-and-true-p nerd-icons-dired-mode)

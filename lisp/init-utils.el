@@ -1,5 +1,4 @@
 ;;; init-utils.el --- Elisp helper functions and commands -*- lexical-binding: t -*-
-;;; Commentary:
 ;;; Code:
 
 (require 'cl-lib)

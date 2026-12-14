@@ -1,9 +1,12 @@
 ;;; init-org.el --- Org agenda and project workflow -*- lexical-binding: t -*-
+;;; Code:
 
 (require 'cl-lib)
 (require 'appt)
 (require 'notifications nil t)
 (require 'subr-x)
+
+;;; Workflow files and initialization
 
 (defvar my/org-directory nil
   "Optional machine-local path to the synchronized Org directory.")
@@ -71,6 +74,8 @@
 (advice-add 'org-agenda :before #'my/org-ensure-files-for-use)
 (advice-add 'org-capture :before #'my/org-ensure-files-for-use)
 
+;;; Task states, refiling and agenda defaults
+
 (setq org-agenda-files (list my/org-inbox-file
                               my/org-work-file
                               my/org-personal-file
@@ -119,6 +124,8 @@
 
 (advice-add 'org-refile-get-targets :filter-return
             #'my/org-refile-with-heading-only)
+
+;;; Capture fields and templates
 
 (defun my/org-created-at ()
   "Return a plain inactive creation timestamp with minute precision."
@@ -248,6 +255,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
          (choice (completing-read "Open Org: " candidates nil t)))
     (find-file (cdr (assoc choice candidates)))))
 
+;;; Project selection and subtask capture
+
 (defun my/org-next-projects ()
   "Return completion candidates for NEXT projects in Work and Personal."
   (let (projects)
@@ -298,6 +307,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
             (my/org-read-checkboxes)
             (my/org-capture-quote (my/org-capture-source-line))
             "%?\n")))
+
+;;; Capture menu
 
 (defun my/org-capture-under (key name file heading template)
   "Return capture KEY named NAME, prepending TEMPLATE under HEADING of FILE."
@@ -350,6 +361,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
   (when-let* ((marker (org-capture-get :begin-marker))
               (buffer (marker-buffer marker)))
     (switch-to-buffer buffer)))
+
+;;; Agenda views and navigation
 
 (defconst my/org-unprocessed-inbox-match "LEVEL=2/-DONE-CANCELLED"
   "Tags/TODO match for Inbox entries that still need processing.")
@@ -436,6 +449,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
   (define-key org-mode-map (kbd "C-c C-x C-k")
               #'my/org-promote-creation-timestamp))
 
+;;; Calendar and holidays
+
 (defun my/calendar-show-agenda-at-mouse (event)
   "Show the daily Agenda for the Calendar date clicked in EVENT."
   (interactive "e")
@@ -462,6 +477,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
         calendar-holidays (append cal-china-x-important-holidays
                                   cal-china-x-general-holidays
                                   calendar-holidays)))
+
+;;; Calfw layout and navigation
 
 (defconst my/calfw-face-inheritance
   '((calfw-title-face org-level-1 :height 1.2)
@@ -551,6 +568,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
   (with-eval-after-load 'calfw
     (my/calfw-setup-evil)))
 
+;;; Org and agenda appearance
+
 (use-package org-modern
   :ensure t
   :hook ((org-mode . org-modern-mode)
@@ -559,6 +578,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
   (org-modern-star 'replace)
   (org-modern-replace-stars '("●" "◉" "○" "•" "·"))
   (org-modern-cycle-stars t))
+
+;;; Appointment reminders and sync refresh
 
 (defun my/org-appt-display (minutes time message)
   "Display an appointment notification MINUTES before TIME with MESSAGE."
@@ -624,6 +645,8 @@ Only sequences Org recognizes are escaped; a lone \"%\" stays as typed."
       appt-display-mode-line t
       appt-display-diary nil
       appt-disp-window-function #'my/org-appt-display)
+
+;;; Global entry points
 
 (global-set-key (kbd "C-c l") #'org-store-link)
 (global-set-key (kbd "C-c a") #'org-agenda)

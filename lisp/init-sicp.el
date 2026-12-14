@@ -6,7 +6,8 @@
   :ensure t
   :defer t)
 
-;; Lisp 结构化编辑
+;;; Structured Lisp editing
+
 (defun my/enable-paredit ()
   "Enable Paredit and let it exclusively manage paired delimiters."
   (electric-pair-local-mode -1)

@@ -1,10 +1,9 @@
 ;;; init-elpa.el --- Settings for package.el and use-package -*- lexical-binding: t -*-
-;;; Commentary:
 ;;; Code:
 
 (require 'package)
 
-;;; Install into separate package dirs for each Emacs version, to prevent bytecode incompatibility
+;; Keep byte-compiled packages separate across Emacs versions.
 (setq package-user-dir
       (expand-file-name (format "elpa-%s.%s" emacs-major-version emacs-minor-version)
                         user-emacs-directory))
@@ -18,9 +17,9 @@
   (make-directory (expand-file-name "gnupg" package-user-dir) t))
 
 
-;;; Standard package repositories
+;;; Package archives
 
-;; 1. 默认使用清华镜像，本机可通过 local.el 覆盖。
+;; Override the default mirrors in local.el.
 (setq package-archives
       (or my/package-archives-override
           '(("gnu"    . "https://mirrors.tuna.tsinghua.edu.cn/elpa/gnu/")
@@ -32,7 +31,7 @@
                                    ("gnu" . 0)
                                    ("nongnu" . 0)))
 
-;; Allow built-in packages to be upgraded
+;; Allow newer versions of built-in packages.
 (setq package-install-upgrade-built-in t)
 
 (defun my/package-install-refresh-on-missing-file (original package &rest args)
@@ -68,7 +67,7 @@ package as installed, so it never upgrades one to MIN-VERSION."
     (package-install package)))
 
 
-;;; Fire up package.el
+;;; Package initialization and selection tracking
 
 (setq package-native-compile t)
 (package-initialize)

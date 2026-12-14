@@ -1,4 +1,5 @@
-;;; init-term.el --- Eat Terminal toggle (Universal Windows/WSL) -*- lexical-binding: t -*-
+;;; init-term.el --- Eat and Eshell terminal panels -*- lexical-binding: t -*-
+;;; Code:
 
 (defvar-local my/terminal-origin-window nil
   "Window selected before this terminal buffer was focused.")
@@ -31,7 +32,7 @@
         (setq buffer (get-buffer "*eshell*")))
       (my/terminal-focus-buffer buffer))))
 
-;; 1. Eat 基础配置 (替代 Eshell 作为 Unix/WSL 核心)
+;; Use Eat on Unix and WSL, and Eshell on native Windows.
 (defun my/eat-toggle ()
   "Show Eat or toggle focus between it and the working window."
   (interactive)
@@ -47,6 +48,8 @@
               (save-window-excursion
                 (eat my/eat-shell-program))))
       (my/terminal-focus-buffer eat-buffer))))
+
+;;; Panel placement and focus
 
 (defun my/terminal-display-buffer-alist ()
   "Return display rules for a terminal panel in the selected frame."
@@ -120,12 +123,13 @@
   (add-hook 'evil-insert-state-entry-hook #'my/terminal-update-evil-cursor)
   (add-hook 'evil-normal-state-entry-hook #'my/terminal-update-evil-cursor))
 
+;;; Terminal backends
+
 (use-package eat
   :ensure t
   :if (not my/windows-p)
   :commands eat
   :config
-  ;; 历史记录与显示调整
   (setq eat-kill-buffer-on-exit t
         eat-term-scrollback-size 10000
         ;; Do not let terminal DECSCUSR blink styles override Evil's cursor.
@@ -140,8 +144,6 @@
   (eat-eshell-mode 1)
   (eat-eshell-visual-command-mode 1))
 
-;; 3. 保留 Eshell 增强 (作为辅助工具)
-;; 即使主终端用 Eat，Eshell 在处理 Emacs 文件时依然好用
 (use-package eshell
   :ensure nil
   :commands eshell
@@ -149,10 +151,10 @@
   (setq eshell-history-size 10000
         eshell-scroll-to-bottom-on-input t))
 
-;; 4. 语法高亮与提示 (针对 Eshell)
 (use-package eshell-syntax-highlighting
   :ensure t
   :after eshell
   :config (eshell-syntax-highlighting-global-mode +1))
 
 (provide 'init-term)
+;;; init-term.el ends here

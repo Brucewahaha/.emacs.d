@@ -1,10 +1,9 @@
 ;;; init-evil.el --- Vim emulation and compatibility -*- lexical-binding: t -*-
-;;; Commentary:
 ;;; Code:
 
 (use-package vundo
   :ensure t
-  :bind ("C-x u" . vundo) ; 绑定到 C-x u，或者你想用的任何键
+  :bind ("C-x u" . vundo)
   :config
    (setq vundo-glyph-alist vundo-unicode-symbols))
 
@@ -22,6 +21,8 @@ from the rectangle, especially when inserting paired delimiters."
 If another window has its tab, only detach it here.  Otherwise kill it,
 asking about unsaved changes unless FORCE is non-nil."
   (my/close-window-buffer (window-buffer (selected-window)) force))
+
+;;; Cursor presets and blinking
 
 (defvar my/cursor-style 'default
   "Cursor preset: `default' for the usual GUI blinking, or `block'.")
@@ -59,7 +60,8 @@ asking about unsaved changes unless FORCE is non-nil."
 (defvar my/evil-leader-bindings '(("f" . my/evil-select-buffer-lines))
   "Alist of Normal state leader shortcuts and their commands or keyboard macros.")
 
-;; 2. Evil 核心配置
+;;; Evil states and key bindings
+
 (use-package evil
   :ensure t
   :init
@@ -78,10 +80,8 @@ asking about unsaved changes unless FORCE is non-nil."
         evil-motion-state-tag " MOTION "
         evil-emacs-state-tag " EMACS "
         evil-operator-state-tag " OPERATOR ")
-  ;; 确保 C-u 保持为 Vim 的翻页功能
+  ;; Retain Vim scrolling in Normal state and Emacs bindings in Insert state.
   (setq evil-want-C-u-scroll t)
-  ;; --- 【关键：在 Insert 模式保留 Emacs 快捷键】 ---
-  ;; 告诉 Evil 不要拦截 Insert 模式下的按键
   (setq evil-disable-insert-state-bindings t)
 
   :config
@@ -127,10 +127,10 @@ asking about unsaved changes unless FORCE is non-nil."
    ;; Window commands never kill buffers or escalate to frame/Emacs exit.
    (define-key evil-window-map (kbd "q") #'delete-window)
    (define-key evil-window-map (kbd "C-q") #'delete-window)
-   ;; 文件树快捷键，仅覆盖 Evil Normal 状态。
+   ;; Limit the tree shortcut to Normal state.
    (define-key evil-normal-state-map (kbd "C-e") #'my/treemacs-toggle-current-project)
 
-    ;; tab-line 使用当前 Window 的标签序列，[b 向左，]b 向右。
+   ;; Follow the selected window's tab order rather than global buffer history.
    (define-key evil-normal-state-map (kbd "[ b") #'tab-line-switch-to-prev-tab)
    (define-key evil-normal-state-map (kbd "] b") #'tab-line-switch-to-next-tab)
    (define-key evil-motion-state-map (kbd "[ b") #'tab-line-switch-to-prev-tab)
@@ -148,21 +148,21 @@ asking about unsaved changes unless FORCE is non-nil."
                  #'my/tab-line-switch-to-control-shift-index)
      (define-key evil-motion-state-map (kbd (concat "C-" key))
                  #'my/tab-line-switch-to-control-shift-index))
-   ;; 新 Window 固定创建在右侧或下方。
+   ;; Always split to the right or below.
    (define-key evil-window-map (kbd "v") #'split-window-right)
    (define-key evil-window-map (kbd "s") #'split-window-below)
-   ;; s -> 固定输入两个字符后跳转
+   ;; Use two-character jumps for both navigation and selection.
    (define-key evil-normal-state-map (kbd "s") 'avy-goto-char-2)
-   ;; 在可视化模式 (Visual Mode) 也能跳，方便快速选区
    (define-key evil-visual-state-map (kbd "s") 'avy-goto-char-2)
   
-  ;; Eglot 相关快捷键绑定 (Normal 模式下生效)
+  ;; Keep documentation and reference lookups local to Eglot buffers.
   (with-eval-after-load 'eglot
     (evil-define-key 'normal eglot-mode-map
       (kbd "K") #'eldoc
       (kbd "g r") #'xref-find-references)))
   
-;; 强制设置 region 在终端下的颜色
+;;; Terminal face overrides
+
 (defun my/fix-terminal-faces (&optional frame)
   "Apply terminal-only face overrides to FRAME, never to GUI frames."
   (let ((frame (or frame (selected-frame))))
@@ -191,13 +191,14 @@ asking about unsaved changes unless FORCE is non-nil."
   (mapc #'my/fix-terminal-faces (frame-list)))
 (add-hook 'enable-theme-functions #'my/refresh-terminal-faces)
 
-;; 4. Evil Collection
+;;; Evil Collection and editing extensions
+
 (use-package evil-collection
   :ensure t
   :after evil
   :config
   (evil-collection-init)
-  ;; 覆盖 unimpaired 的全局 Buffer 历史切换，统一按当前 Window 标签顺序切换。
+  ;; Override Unimpaired's global buffer navigation with window-local tabs.
   (evil-collection-define-key 'normal 'evil-collection-unimpaired-mode-map
     "[b" #'tab-line-switch-to-prev-tab
     "]b" #'tab-line-switch-to-next-tab))
@@ -233,7 +234,8 @@ asking about unsaved changes unless FORCE is non-nil."
   :bind* ("C-/" . my/comment-dwim))
 
 
-;;; esc quits
+;;; Escape and minibuffer bindings
+
 (defun my/minibuffer-keyboard-quit ()
   "Deactivate an active selection, otherwise abort the minibuffer."
   (interactive)

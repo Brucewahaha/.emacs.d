@@ -3,7 +3,8 @@
 
 (require 'subr-x)
 
-;; 编码与 locale
+;;; Encoding and locale
+
 (defun sanityinc/locale-var-encoding (value)
   "Return the encoding portion of locale string VALUE, or nil if missing."
   (when value
@@ -27,7 +28,8 @@
   (setq selection-coding-system 'utf-16le-dos)
   (set-next-selection-coding-system 'utf-16le-dos))
 
-;; Shell 环境变量
+;;; Shell environment
+
 ;; Keep the interactive login shell: this machine adds tool paths in .zshrc,
 ;; which a non-interactive `-l' shell would silently omit.
 (when (require 'exec-path-from-shell nil t)
@@ -56,7 +58,8 @@
 ;; Local additions must be merged after importing the login shell environment.
 (my/prepend-exec-paths my/extra-exec-paths)
 
-;; direnv
+;;; Directory-local environments
+
 (when (require 'envrc nil t)
   (define-key envrc-mode-map (kbd "C-c e") #'envrc-command-map)
   (add-hook 'after-init-hook #'envrc-global-mode))

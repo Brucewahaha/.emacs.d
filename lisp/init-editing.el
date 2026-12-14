@@ -4,10 +4,11 @@
 (require 'init-treesitter)
 (require 'init-sicp)
 
-;; 基础编辑行为
+;;; Pairing and regular expressions
+
 (electric-pair-mode t)
 (defun my/disable-electric-pair-in-minibuffer ()
-  "在 minibuffer 中关闭成对括号补全。"
+  "Disable automatic pairing in the minibuffer."
   (electric-pair-local-mode -1))
 (add-hook 'minibuffer-setup-hook #'my/disable-electric-pair-in-minibuffer)
 (global-hl-line-mode 1)
@@ -18,7 +19,8 @@
 ;; RE Builder accepts regexps directly, without Lisp-string double escaping.
 (setq reb-re-syntax 'string)
 
-;; 缩进与 Tab
+;;; Indentation and Tab behavior
+
 (defcustom my/indent-width 4
   "Indentation width used when a project states no rule of its own."
   :type 'integer
@@ -152,6 +154,8 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
 (dolist (hook '(c-mode-hook c++-mode-hook c-ts-mode-hook c++-ts-mode-hook))
   (add-hook hook #'my/c-quiet-punctuation))
 
+;;; Project settings and indentation detection
+
 ;; EditorConfig runs last so a project's own rules win over the defaults above.
 (use-package editorconfig
   :ensure nil
@@ -180,6 +184,8 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
   :init
   ;; After local variables, and before indent-bars reads the offset.
   (add-hook 'hack-local-variables-hook #'my/detect-indentation 80))
+
+;;; Whitespace and indentation guides
 
 ;; Highlight suspicious whitespace, not ordinary spaces.  Display only;
 ;; never clean up file contents automatically (Makefiles need real tabs).
@@ -272,12 +278,13 @@ purpose: Lisp indentation belongs to each form's own indent rule.")
       (kbd "M-<up>") #'move-text-up
       (kbd "M-<down>") #'move-text-down)))
 
-;; 选区：输入时替换选中文本
+;; Typing replaces the active region.
 (use-package delsel
   :ensure nil
   :hook (after-init . delete-selection-mode))
 
-;; 文件恢复：自动保存应对崩溃，编号备份保留非 Git 文件的已保存历史。
+;;; Auto-save and numbered backups
+
 (defconst my/auto-save-directory
   (expand-file-name "auto-save/" user-emacs-directory))
 (defconst my/backup-directory

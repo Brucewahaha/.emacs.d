@@ -1,5 +1,4 @@
 ;;; init-project.el --- Project management and Git -*- lexical-binding: t -*-
-;;; Commentary:
 ;;; Code:
 
 (require 'project)
@@ -70,7 +69,7 @@ command for the file alone."
 (defun my/compile-directory ()
   "Return the directory compilation of the current buffer runs in."
   (or my/compile-directory
-      (when-let ((project (project-current nil)))
+      (when-let* ((project (project-current nil)))
         (project-root project))
       default-directory))
 
@@ -99,30 +98,27 @@ earlier run in this buffer is kept; otherwise a default is chosen once."
   "Save modified buffers and repeat the current project's last compilation."
   (interactive)
   (save-some-buffers t)
-  (if-let ((buffer (my/project-compilation-buffer)))
+  (if-let* ((buffer (my/project-compilation-buffer)))
       (with-current-buffer buffer
         (recompile))
     (my/project-compile)))
 
-(defun my/compilation-display-source (buffer alist)
-  "Display BUFFER in an existing editor, preferring one already showing it.
-Create a source split only when there is no usable editor window."
-  (let* ((windows
-          (seq-filter
-           (lambda (window)
-             (and (my/buffer-move-window-p window)
-                  (with-current-buffer (window-buffer window)
-                    (not (derived-mode-p 'eat-mode 'eshell-mode)))))
-           (window-list)))
-         (target
-          (or (seq-find (lambda (window) (eq (window-buffer window) buffer))
-                        windows)
-              (car (seq-sort-by #'window-use-time #'> windows)))))
-    (if target
+;;; Compilation results and source windows
+
+(cl-defun my/compilation-display-source (buffer alist)
+  "Prefer an editor showing BUFFER, then the most recently used editor."
+  (let (recent)
+    (dolist (win (window-list))
+      (when (and (my/buffer-move-window-p win)
+                 (with-current-buffer (window-buffer win)
+                   (not (derived-mode-p 'eat-mode 'eshell-mode))))
+        (when (eq (window-buffer win) buffer)
+          (cl-return-from my/compilation-display-source win))
+        (when (or (null recent) (> (window-use-time win) (window-use-time recent)))
+          (setq recent win))))
+    (if recent
         (display-buffer-use-some-window
-         buffer
-         (cons (cons 'some-window (lambda (_buffer _alist) target)) alist))
-      ;; Do not fall back to replacing a terminal or another auxiliary buffer.
+         buffer (cons (cons 'some-window (lambda (_b _a) recent)) alist))
       (let ((split-height-threshold 0))
         (or (display-buffer-pop-up-window buffer alist)
             (user-error "No room for a source window; create an editor split first"))))))
@@ -130,8 +126,7 @@ Create a source split only when there is no usable editor window."
 (defun my/compilation-reuse-source-window (original msg mk end-mk)
   "Visit compilation locations in an existing source window when possible."
   (let* ((source (marker-buffer mk))
-         ;; Scope this rule to the destination, leaving Popper's compilation
-         ;; output placement alone.  Split only if no editor window exists.
+         ;; Only redirect the source, leaving compilation output to Popper.
          (display-buffer-alist
           (cons (list (lambda (buffer _action) (eq (get-buffer buffer) source))
                       '(my/compilation-display-source)
@@ -154,10 +149,10 @@ Create a source split only when there is no usable editor window."
   (advice-add 'compilation-goto-locus :around
               #'my/compilation-reuse-source-window))
 
-;; Keep the familiar prefix while using Emacs' built-in project commands.
+;;; Project navigation and Git
+
 (global-set-key (kbd "C-c p") project-prefix-map)
 
-;; Magit: 最好的 Git 客户端
 (use-package magit
   :ensure t
   :bind ("C-x g" . magit-status))

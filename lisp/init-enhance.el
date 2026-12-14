@@ -1,6 +1,4 @@
-;;; init-enhance.el --- UI and Modern Completion Stack -*- lexical-binding: t -*-
-;;; Commentary:
-;;; This file replaces Ivy/Counsel with the Vertico + Consult + Embark stack.
+;;; init-enhance.el --- Dashboard, minibuffer completion and search -*- lexical-binding: t -*-
 ;;; Code:
 
 (defun my/consult-ripgrep-dwim ()
@@ -12,9 +10,8 @@
        (buffer-substring-no-properties (region-beginning) (region-end))
      (thing-at-point 'symbol t))))
 
-;; =============================================================================
-;; 1. 基础 UI 与体验增强 (保持原有功能)
-;; =============================================================================
+;;; File history and automatic refresh
+
 (use-package emacs
   :init
   (recentf-mode 1)
@@ -36,6 +33,8 @@
     (setq-local auto-revert-use-notify nil)))
 
 (add-hook 'org-mode-hook #'my/use-polling-for-synced-org-file)
+
+;;; Dashboard and highlighting
 
 (use-package dashboard
   :ensure t
@@ -61,17 +60,17 @@
 ;; Built-in highlighting; M-s h u removes a highlight.
 (global-set-key (kbd "<f3>") #'highlight-symbol-at-point)
 
-;; 彩虹括号默认关闭；C-c t r 在所有编程 Buffer 中开关。
+;; C-c t r toggles rainbow delimiters across programming buffers.
 (defvar my/rainbow-delimiters-enabled nil
-  "非 nil 时在编程 Buffer 中启用彩虹括号。")
+  "Non-nil enables rainbow delimiters in programming buffers.")
 
 (defun my/rainbow-delimiters-maybe-enable ()
-  "按全局开关启用当前 Buffer 的彩虹括号。"
+  "Enable rainbow delimiters in this buffer when enabled globally."
   (when my/rainbow-delimiters-enabled
     (rainbow-delimiters-mode 1)))
 
 (defun my/toggle-rainbow-delimiters ()
-  "全局开关彩虹括号。"
+  "Toggle rainbow delimiters in all programming buffers."
   (interactive)
   (setq my/rainbow-delimiters-enabled (not my/rainbow-delimiters-enabled))
   (dolist (buffer (buffer-list))
@@ -89,11 +88,8 @@
   :ensure t
   :commands rainbow-delimiters-mode)
 
-;; =============================================================================
-;; 2. Vertico 补全全家桶 (替代 Ivy/Counsel)
-;; =============================================================================
+;;; Minibuffer completion and search
 
-;; Vertico: 提供垂直补全界面 (替代 Ivy 界面)
 (use-package vertico
   :ensure t
   :init
@@ -102,14 +98,13 @@
   (setq vertico-cycle t))
 
 
-;; Orderless: 模糊匹配策略 (替代 Ivy 的匹配算法)
+;; Keep path completion compatible with partial directory names.
 (use-package orderless
   :ensure t
   :custom
   (completion-styles '(orderless basic))
   (completion-category-overrides '((file (styles basic partial-completion)))))
 
-;; Marginalia: 补全列表侧边栏 (显示函数说明、文件权限等)
 (use-package marginalia
   :ensure t
   :init
@@ -119,42 +114,36 @@
   :init
   (savehist-mode 1))
 
-;; Consult: 增强型搜索命令 (完全替代 Counsel 和 Swiper)
 (use-package consult
   :ensure t
-  :bind (;; 替换 Swiper
-         ("C-s" . consult-line)
-         ;; 替换 Counsel 的常用命令
-         ("M-y" . consult-yank-pop)      ; 替换 counsel-yank-pop
-         ("C-x b" . consult-buffer)      ; 替换 switch-to-buffer
-         ("C-c r" . consult-recent-file) ; 替换 counsel-recentf
-         ("M-g i" . consult-imenu)       ; 快速跳转函数
-         ("M-g g" . consult-goto-line)   ; 跳转行
-         
-         ;; --- 修复 M-s 冲突的部分 ---
-         ;; 我们将这些命令绑定到 search-map (通常就是 M-s 键)
+  :bind (("C-s" . consult-line)
+         ("M-y" . consult-yank-pop)
+         ("C-x b" . consult-buffer)
+         ("C-c r" . consult-recent-file)
+         ("M-g i" . consult-imenu)
+         ("M-g g" . consult-goto-line)
+         ;; Extend the built-in M-s prefix instead of replacing it.
          :map search-map
-         ("r" . my/consult-ripgrep-dwim) ; 对应 M-s r
-         ("g" . consult-git-grep))       ; 对应 M-s g
+         ("r" . my/consult-ripgrep-dwim)
+         ("g" . consult-git-grep))
   :hook (completion-list-mode . consult-preview-at-point-mode))
 
-;; Embark: “右键菜单”功能，允许在补全项上执行多种动作
+;;; Candidate actions and editable search results
+
 (use-package embark
   :ensure t
-  :bind (("C-." . embark-act)         ; 触发动作
-         ("M-." . embark-dwim)        ; 智能动作
-         ("C-h B" . embark-bindings)) ; 查看所有快捷键
+  :bind (("C-." . embark-act)
+         ("M-." . embark-dwim)
+         ("C-h B" . embark-bindings))
   :init
   (setq prefix-help-command #'embark-prefix-help-command))
 
-;; 让 Embark 和 Consult 配合使用
 (use-package embark-consult
   :ensure t
   :after (embark consult)
   :demand t)
 
-;; Wgrep: 允许在 grep/ripgrep 结果 buffer 中直接修改文件 (类似 ivy-occur)
-;; Its autoloads hook into grep buffers, so loading can wait until then.
+;; Wgrep's autoloads enable editing in grep results on demand.
 (use-package wgrep
   :ensure t
   :defer t

@@ -17,9 +17,9 @@
                ([backtab] . my/shift-tab-dwim))
   :config
   (defun my/corfu-use-basic-completion ()
-    "在编辑区使用开销较低的前缀匹配。
-保留补全类别的默认样式：Eglot 依赖它直接使用语言服务器已过滤的结果，
-否则模糊、驼峰匹配的候选会被前缀匹配再次过滤掉。"
+    "Use inexpensive prefix matching for in-buffer completion.
+Keep category defaults so Eglot can accept server-filtered fuzzy and
+camel-case matches without filtering them a second time."
     (setq-local completion-styles '(basic)))
   (add-hook 'corfu-mode-hook #'my/corfu-use-basic-completion)
 
@@ -72,7 +72,7 @@
   (define-key yas-keymap (kbd "S-TAB") #'my/yas-shift-tab)
   (define-key yas-keymap [backtab] #'my/yas-shift-tab)
   (defun smarter-yas-expand-next-field ()
-    "尝试展开模板，未展开时跳转到下一个模板字段。"
+    "Expand a snippet or move to the next field if expansion fails."
     (interactive)
     (let ((old-point (point))
           (old-tick (buffer-chars-modified-tick)))

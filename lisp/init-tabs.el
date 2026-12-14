@@ -4,7 +4,8 @@
 (require 'tab-bar)
 (require 'tab-line)
 
-;; 每个 Window 的标签按普通 Buffer、Dired 和特殊 Buffer 分组。
+;;; Window-local buffer groups
+
 (defun my/tab-line-buffer-group (buffer)
   "Return the tab group for BUFFER."
   (with-current-buffer buffer
@@ -15,7 +16,7 @@
             (t 'ordinary)))))
 
 (defun my/tab-line-tabs ()
-  "返回当前 Window 中与当前 Buffer 同组的标签。"
+  "Return tabs in the same group as the selected window's buffer."
   (let ((group (my/tab-line-buffer-group (window-buffer))))
     (seq-filter (lambda (buffer)
                   (eq group (my/tab-line-buffer-group buffer)))
@@ -36,7 +37,7 @@
 
 (global-set-key [tab-line drag-mouse-1] #'my/tab-line-mouse-move-tab)
 (defun my/tab-line-tab-name (buffer buffers)
-  "返回 BUFFER 的编号和截断后的标签名称。"
+  "Return the index of BUFFER in BUFFERS and its truncated tab name."
   (let ((name (tab-line-tab-name-truncated-buffer buffer buffers)))
     (format "%d %s%s%s"
             (1+ (seq-position buffers buffer))
@@ -45,6 +46,9 @@
                      (not (string-suffix-p "/" name)))
                 "/" "")
             (if (and (buffer-file-name buffer) (buffer-modified-p buffer)) " *" ""))))
+
+;;; Tab labels and hover feedback
+
 (defvar my/tab-hover-target nil
   "Hovered (WINDOW . BUFFER) or (FRAME . TAB-INDEX), or nil.")
 
@@ -105,14 +109,17 @@
                                  'mouse-face 'tab-line-close-highlight)
                            formatted))
     formatted))
+
+;;; Tab navigation and closing
+
 (defun my/tab-line-switch-to-index (index)
-  "跳转到当前 Window 标签栏中的第 INDEX 个 Buffer。"
+  "Select the tab at one-based INDEX in the current window."
   (interactive "p")
-  (if-let ((buffer (nth (1- index) (my/tab-line-tabs))))
+  (if-let* ((buffer (nth (1- index) (my/tab-line-tabs))))
       (switch-to-buffer buffer)
     (user-error "当前标签栏没有第 %d 个标签" index)))
 (defun my/tab-line-switch-to-control-shift-index ()
-  "按 Ctrl+Shift+数字跳转到当前 Window 标签栏中的对应 Buffer。"
+  "Select a tab using the digit from a Ctrl+Shift key event."
   (interactive)
   (let* ((event (event-basic-type last-command-event))
          (index (cond ((and (characterp event) (<= ?1 event ?9))
@@ -173,7 +180,7 @@ changes unless FORCE is non-nil; detaching a shared tab never discards edits."
 
 (defun my/tab-line-close-tab (tab)
   "Remove TAB from this window, killing its buffer only for the last tab."
-  (when-let ((buffer (if (bufferp tab) tab (alist-get 'buffer tab))))
+  (when-let* ((buffer (if (bufferp tab) tab (alist-get 'buffer tab))))
     (my/close-window-buffer buffer)))
 (setq tab-line-tabs-function #'my/tab-line-tabs
       tab-line-new-button-show nil
@@ -184,16 +191,28 @@ changes unless FORCE is non-nil; detaching a shared tab never discards edits."
       tab-line-close-tab-function #'my/tab-line-close-tab
       switch-to-prev-buffer-skip #'my/switch-to-prev-buffer-skip)
 
-;; Frame-level layout tabs.
-(defface my/tab-bar-hover '((t :inherit (tab-line-highlight tab-bar-tab-inactive)))
+;;; Frame-level layout tabs
+
+(defface my/tab-bar-hover '((t :inherit (tab-line-highlight tab-bar-tab-inactive) :overline nil))
   "Hovered layout tab, using the same colors as a hovered buffer tab.")
 (add-to-list 'tab-bar-auto-width-faces 'my/tab-bar-hover)
 
+(defun my/tab-bar-hover-region (name tab _index)
+  "Keep Emacs 31's native mouse face on inactive labels only."
+  ;; Without a mouse face the native close image raises independently.
+  (when-let* ((start (if (eq (car tab) 'current-tab) 0
+                       (text-property-any 0 (length name) 'close-tab t name))))
+    (remove-text-properties start (length name) '(mouse-face nil) name))
+  name)
+
+(when (fboundp 'tab-bar-tab-name-format-mouse-face)
+  (add-hook 'tab-bar-tab-name-format-functions #'my/tab-bar-hover-region 90))
+
 (defun my/tab-bar-format-tabs ()
-  "Mark native layout tabs for hover, preserving their close buttons."
+  "Keep the whole tab highlighted across the separate close-button region."
   (let ((items (tab-bar-format-tabs)) (index 0))
     (dolist (item items)
-      (when-let ((help (plist-get (nthcdr 4 item) :help)))
+      (when-let* ((help (plist-get (nthcdr 4 item) :help)))
         (cl-incf index)
         (unless (eq (car item) 'current-tab)
           (let ((target (cons (selected-frame) index)))
@@ -210,6 +229,23 @@ changes unless FORCE is non-nil; detaching a shared tab never discards edits."
       tab-bar-format '(my/tab-bar-format-tabs tab-bar-separator))
 
 (global-tab-line-mode 1)
+
+;;; Shared tab appearance
+
+(defun my/update-tab-edges (frame &optional force)
+  "Separate the two tab rows only when both are visible on FRAME."
+  (let ((color (and (> (or (frame-parameter frame 'tab-bar-lines) 0) 0)
+                    (seq-some (lambda (window)
+                                (buffer-local-value 'tab-line-format (window-buffer window)))
+                              (window-list frame 'no-minibuf))
+                    (face-background 'default frame t))))
+    (when (or force (not (equal color (face-attribute 'tab-line :overline frame))))
+      (set-face-attribute 'tab-bar frame :underline (and color `(:color ,color :position t)))
+      (dolist (face '(tab-line tab-line-tab-current tab-line-tab-inactive
+                      tab-line-highlight tab-line-close-highlight))
+        (set-face-attribute face frame :overline color)))))
+
+(add-hook 'window-state-change-functions #'my/update-tab-edges)
 
 (defun my/apply-tab-faces ()
   "Match tab styles without changing the space occupied by highlighted tabs."
@@ -232,8 +268,16 @@ changes unless FORCE is non-nil; detaching a shared tab never discards edits."
     (set-face-attribute (car pair) nil :inherit (cdr pair)
                         :background 'unspecified :foreground 'unspecified
                         :height 'unspecified :weight 'unspecified
-                        :inverse-video 'unspecified :box nil))
-  (set-face-attribute 'tab-bar nil :underline '(:color "#748499" :position t))
+                        :inverse-video 'unspecified :box nil :overline nil))
+  (when-let* ((bg (face-background 'default nil t)))
+    (dolist (face '(tab-line tab-line-tab tab-line-tab-inactive
+                    tab-bar tab-bar-tab-inactive))
+      (set-face-attribute face nil :background bg)))
+  (dolist (frame (frame-list)) (my/update-tab-edges frame t))
+  (when (facep 'tab-bar-tab-highlight)
+    (set-face-attribute 'tab-bar-tab-highlight nil :inherit '(my/tab-bar-hover tab-bar)
+                        :background 'unspecified :foreground 'unspecified
+                        :overline nil :box nil))
   (tab-line-force-update t))
 
 (defun my/reset-tab-faces ()

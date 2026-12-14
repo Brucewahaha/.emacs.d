@@ -1,18 +1,18 @@
-;;; init-window.el --- Window management like Doom Emacs -*- lexical-binding: t -*-
+;;; init-window.el --- Window layouts, popups and buffer movement -*- lexical-binding: t -*-
+;;; Code:
 
-;; 1. Winner-mode: 佈局撤銷 (Doom 必備)
-;; 快捷鍵：C-c left (撤銷), C-c right (重做)
+;;; Layout history and popups
+
 (use-package winner
   :ensure nil
   :hook (after-init . winner-mode))
 
-;; 2. Popper: 實現 Doom 的 Popup 彈出窗口管理
 (use-package popper
   :ensure t
   :demand t
-  :bind (("C-c `"   . popper-toggle)    ; 切換最近的彈出窗口
-         ("M-`"   . popper-cycle)            ; 在多個彈出窗口間循環
-         ("C-M-`" . popper-toggle-type))     ; 將普通窗口提升為彈出窗口
+  :bind (("C-c `" . popper-toggle)
+         ("M-`"   . popper-cycle)
+         ("C-M-`" . popper-toggle-type))
   :init
   (setq popper-reference-buffers
         '("\\*Messages\\*"
@@ -32,7 +32,7 @@
   (setq popper-window-height 0.33)
   :config
    (popper-mode 1)
-   (popper-echo-mode 1)) ; 在底欄提示當前有幾個彈出窗口
+   (popper-echo-mode 1))
 
 (defun my/popper-buffer-p ()
   "Return non-nil when the current buffer is configured as a Popper buffer."
@@ -61,7 +61,8 @@
       (my/quit-temporary-window)
     (call-interactively #'evil-record-macro)))
 
-;; 3. Ace-window: 快速跳轉窗口 (Doom 的 SPC w w)
+;;; Window selection and buffer movement
+
 (use-package ace-window
   :ensure t
   :bind ("M-o" . ace-window)
@@ -70,7 +71,6 @@
   (setq aw-scope 'frame)
   (set-face-attribute 'aw-leading-char-face nil :height 3.0))
 
-;; 4. 在普通编辑窗口间搬运 Buffer
 (defun my/buffer-move-window-p (window)
   "Return non-nil if WINDOW is an ordinary buffer-move endpoint."
   (and (window-live-p window)
@@ -121,7 +121,8 @@
       (select-window target)
       (force-mode-line-update t))))
 
-;; 5. 強化 Evil 模式下的窗口快捷鍵 (如果你使用 Evil)
+;;; Evil window bindings
+
 (with-eval-after-load 'evil
   (define-key evil-normal-state-map (kbd "q")
               #'my/evil-quit-temporary-window-or-record-macro)
@@ -131,3 +132,4 @@
   (define-key evil-window-map (kbd "m") #'my/move-buffer-to-window))
 
 (provide 'init-window)
+;;; init-window.el ends here

@@ -1,12 +1,15 @@
-;;; init-ui.el --- UI settings, Themes and Fonts -*- lexical-binding: t -*-
-;; 1. 基础界面清理
+;;; init-ui.el --- Fonts, themes and mode line -*- lexical-binding: t -*-
+;;; Code:
+
+;;; Font and frame preferences
+
 (setq confirm-kill-emacs #'yes-or-no-p
       use-dialog-box nil)
 (defcustom my/programming-font-families
   '("CaskaydiaMono Nerd Font Mono" "CaskaydiaMono NFM" "0xProto Nerd Font Mono" "Cascadia Mono" "JetBrains Mono"
     "Menlo" "Monaco" "Consolas" "Liberation Mono"
     "DejaVu Sans Mono" "monospace")
-  "Preferred programming font families, ordered by preference."
+  "Preferred text fonts.  Use the selected font for Nerd icons if supported."
   :type '(repeat string)
   :group 'faces)
 (defcustom my/cjk-font-families
@@ -16,11 +19,6 @@
     "Noto Sans SC"
     "PingFang SC")
   "Preferred CJK font families, ordered by preference."
-  :type '(repeat string)
-  :group 'faces)
-(defcustom my/nerd-font-families
-  '("CaskaydiaMono Nerd Font Mono" "CaskaydiaMono NFM" "0xProto Nerd Font Mono")
-  "Font families that provide the Nerd Font private-use glyphs."
   :type '(repeat string)
   :group 'faces)
 (defcustom my/symbol-font-families
@@ -68,8 +66,10 @@ Cache the font list per frame, not globally across daemon displays."
 
 (defun my/nerd-font-available-p ()
   "Return non-nil when this GUI frame can render Nerd Font icons."
-   (my/available-font my/nerd-font-families))
-;; 2. 行号与视觉反馈
+  (frame-parameter nil 'my/icon-font))
+
+;;; Line numbers, scrolling and visual feedback
+
 (global-display-line-numbers-mode 1)
 (setq display-line-numbers-type 'relative)
 (column-number-mode t)
@@ -80,11 +80,16 @@ Cache the font list per frame, not globally across daemon displays."
       scroll-conservatively 5)
 (setopt show-paren-delay 0.05)
 
+;; W32 rounds the frame to whole rows during theme font changes, including
+;; while disabling the previous theme, before `enable-theme-functions' runs.
+(when (and my/windows-p (listp frame-inhibit-implied-resize))
+  (add-to-list 'frame-inhibit-implied-resize 'font))
+
 (require 'init-tabs)
 
 (defun my/setup-icons ()
   "Use the installed Nerd Font for icons, falling back to text if absent."
-  (let ((family (my/available-font my/nerd-font-families)))
+  (let ((family (my/nerd-font-available-p)))
     (when family
       (setq nerd-icons-font-family family))
     (setq doom-modeline-icon (and family (featurep 'nerd-icons))
@@ -110,10 +115,10 @@ Cache the font list per frame, not globally across daemon displays."
 
 (add-hook 'minibuffer-setup-hook #'my/setup-minibuffer-font-size)
 
-;; 3. 插件：图标库与状态栏
+;;; Icons and mode line
+
 (use-package nerd-icons
-  :ensure t
-  :config (my/setup-icons))
+  :ensure t)
 (use-package nerd-icons-dired
   :ensure t
   :hook (dired-mode . my/nerd-icons-dired-maybe-enable))
@@ -139,36 +144,43 @@ Cache the font list per frame, not globally across daemon displays."
        ((t (:background ,(cdr entry) :foreground "#18282E" :weight bold)))))))
 
 
-;; 4. 字体设置
+;;; Font selection and character coverage
+
 (defun my/setup-font ()
   (interactive)
   (set-face-attribute 'default nil :height my/buffer-font-height)
   (let ((ef (my/available-font my/programming-font-families))
         (cf (my/available-font my/cjk-font-families))
         (symf (my/available-font my/symbol-font-families))
-        (emjf (my/available-font my/emoji-font-families))
-        (nerdf (my/available-font my/nerd-font-families)))
-    ;; A. 设置默认字体
+         (emjf (my/available-font my/emoji-font-families)))
     (when ef
       (set-face-attribute 'default nil :family ef))
-    ;; B. 设置中文字体 (han 字符集)
     (when cf
       (set-fontset-font t 'han (font-spec :family cf))
       (set-fontset-font t 'cjk-misc (font-spec :family cf))
       (setf (alist-get cf face-font-rescale-alist nil nil #'equal) 0.9))
-    ;; C. 标准 Unicode 符号。Org Modern 的星号、列表和复选框位于此处。
+    ;; Org Modern uses standard Unicode symbols for bullets and checkboxes.
     (when symf
       (set-fontset-font t 'symbol (font-spec :family symf))
       (set-fontset-font t '(#x2000 . #x2bff) (font-spec :family symf))
       (when (facep 'org-modern-symbol)
         (set-face-attribute 'org-modern-symbol nil :family symf)))
-    ;; D. Emoji 保留彩色/系统 Emoji 字体，不再交给 Nerd Font。
+    ;; Prefer the system emoji font over private-use icon fonts.
     (when emjf
       (set-fontset-font t '(#x1f000 . #x1faff) (font-spec :family emjf)))
-    ;; E. Nerd Font 仅负责私用区图标。
-    (when nerdf
-      (set-fontset-font t '(#xe000 . #xf8ff) (font-spec :family nerdf))
-      (set-fontset-font t '(#xf0001 . #xf1af0) (font-spec :family nerdf)))))
+    ;; Check the text font itself, not a fontset fallback, in both icon ranges.
+    (let* ((spec (and ef (font-spec :family ef)))
+           (entity (and spec (find-font spec)))
+           (font (and entity (open-font entity)))
+           (icons (and font (font-has-char-p font #xf418)
+                       (font-has-char-p font #xf0026))))
+      (set-frame-parameter nil 'my/icon-font (and icons ef))
+      (when icons
+        (set-fontset-font t '(#xe000 . #xf8ff) spec)
+        (set-fontset-font t '(#xf0001 . #xf1af0) spec))
+      (my/setup-icons))))
+
+;;; Theme selection and overrides
 
 (defcustom my/night-theme 'chyla-dark
   "Theme to load at startup and use as the night theme."
@@ -211,6 +223,14 @@ Runs for every theme switch, including `M-x load-theme' and `consult-theme'."
          '(default ((((type graphic)) (:background "#282c34" :foreground "#e4e4ef"))
                     (t (:background "#000000" :foreground "#e4e4ef")))))))
     (my/setup-font)
+    ;; Draw inside the glyph cell so a match never shifts adjacent text.
+    (let ((color (or (face-background 'cursor nil t)
+                     (face-foreground 'font-lock-keyword-face nil t)
+                     (face-foreground 'default nil t))))
+      (set-face-attribute 'show-paren-match nil
+                          :inherit nil :background 'unspecified :foreground color
+                          :weight 'unspecified :underline nil
+                          :box `(:line-width (-2 . -2) :color ,color)))
     (my/apply-tab-faces)
     (my/apply-ui-font-size)))
 
@@ -256,10 +276,10 @@ Runs for every theme switch, including `M-x load-theme' and `consult-theme'."
     (when (display-graphic-p)
       (my/setup-font)
       (my/apply-ui-font-size)
-      (my/setup-icons)
       (my/apply-initial-frame-settings))))
 
 (add-hook 'after-make-frame-functions #'my/setup-graphical-frame)
 (add-hook 'window-setup-hook #'my/setup-graphical-frame)
 
 (provide 'init-ui)
+;;; init-ui.el ends here

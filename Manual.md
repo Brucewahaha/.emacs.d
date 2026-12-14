@@ -1,6 +1,6 @@
 # 操作手册
 
-[返回 README](README.md) · [本机配置示例](local.example.el)
+[返回 README](README.md) · [本机配置示例](local.example.el) · [本机配置](#本机配置) · [主题与图标](#主题与图标)
 
 面向本仓库的日常操作、快捷键和维护。配置概览与安装入口见 [README](README.md)。
 
@@ -12,6 +12,8 @@
 - [终端、弹窗与文件树](#终端弹窗与文件树)
 - [项目编译](#项目编译)
 - [搜索、文件与帮助](#搜索文件与帮助)
+  - [Vertico 输入与预选](#vertico-输入与预选)
+  - [PDF 阅读](#pdf-阅读)
 - [补全、诊断与跳转](#补全诊断与跳转)
 - [项目、Git 与文件管理](#项目git-与文件管理)
 - [Dired 常用操作](#dired-常用操作)
@@ -132,7 +134,8 @@ F3 / M-s h u       高亮当前符号/取消高亮
 
 - 普通空格不显示圆点，不专门标记行尾空白；保留 Tab 和特定混用提示。
 - 缩进竖线高亮当前语法作用域；在行首空白处也按本行语句判断作用域。
-- 通常由 Electric Pair 自动配对括号，Lisp / Scheme 由 Paredit 管理，minibuffer 不自动配对。匹配括号的高亮在空闲 0.05 秒后更新。
+- 通常由 Electric Pair 自动配对括号，Lisp / Scheme 由 Paredit 管理，minibuffer 不自动配对。
+- 匹配括号在空闲 0.05 秒后高亮。GUI 中括号和 2 px 矩形内框使用光标色，保留原背景；没有光标色时依次回退到关键字色和正文色。
 - 上下移动时尽量在光标与窗口上下边缘之间保留 5 行，文件首尾和很矮的分屏除外。
 - Lisp 中保留 `M-s` 搜索前缀；`C-c s` 去掉当前表达式外层结构、保留内容。
 
@@ -190,8 +193,8 @@ C-w c / C-x 0      删除分屏、保留 Buffer；也可隐藏终端面板
 - Ace Window 提示字母使用 3 倍相对字号；TTY 字号仍受终端控制。
 - 每个窗口分别保留标签序列，普通 Buffer、Dired 和 `*特殊 Buffer*` 各自分组；用 `C-x b` 可跨组按名称切换。
 - 当前标签为浅灰底黑字，无外框；鼠标左键可在同一窗口内拖动排序。
-- 顶部 `tab-bar` 使用同样的编号、`|` 分隔和配色，底部分割线止于末尾的 `|`。
-- GUI 中悬停在任一层的未选中标签上时，蓝灰色背景覆盖整个标签；鼠标移到原生关闭按钮上时，按钮单独凸起。
+- 顶部 `tab-bar` 使用同样的编号、`|` 分隔和配色。仅当两层标签栏同时显示时，才用编辑区背景色在上下两排之间留出空隙。单独显示 `tab-line` 时不加上划线。
+- 两层标签栏和未选中标签使用编辑区背景色。GUI 下悬停时，蓝灰色背景覆盖整个未选中标签，关闭按钮单独凸起。Emacs 31 的布局标签使用原生文字悬停接口。
 - Dired 标签以 `/` 结尾；上下级目录导航沿用原槽位，已有目标标签则保留其位置。
 
 `C-x 3` / `C-w v` 新分屏初始显示当前 Buffer，只带该 Buffer 的标签；原窗口仍保留它。
@@ -278,6 +281,42 @@ M-g g              跳到行号
 C-\ / M-j          切换小鹤双拼/转换光标前的拼音
 ```
 
+### Vertico 输入与预选
+
+`M-x`、`C-x C-f` 等命令在窗口底部的 minibuffer 读取输入。Vertico 的第一行是你自己输入的内容（prompt），下面是候选列表。`C-n` / `C-p` 移动选择，`RET` 确认，`C-g` 取消。
+
+| `vertico-preselect` | 初始选择 |
+| --- | --- |
+| `directory`（默认） | 文件补全停在已有目录路径时选中输入行；其他情况通常选中第一个候选。 |
+| `prompt` | 优先选中输入行；要选第一个候选时按 `C-n`。 |
+
+例如目录里已有 `main.cpp`，你想新建 `main.c`。若 `main.cpp` 已被预选，按 `M-RET` 可直接提交输入的 `main.c`。如果经常这样操作，可在 `local.el` 中设置：
+
+```elisp
+(setq vertico-preselect 'prompt)
+```
+
+恢复默认可删除这行后重启，或把 `prompt` 改为 `directory`。预选不改变命令本身的匹配要求，如 `M-x` 仍需有效命令名。Org Capture 的标签输入单独使用 `prompt`；编辑区的 Corfu 不受此设置影响。
+
+### PDF 阅读
+
+用 `C-x C-f` 打开 PDF。图形界面的内置 DocView 需要 Ghostscript 或 MuPDF 渲染页面。以下是 Evil Collection 在 `doc-view-mode` 普通状态下的按键：
+
+```text
+j / k              向下／向上逐行滚动
+h / l              横向滚动（页面比窗口宽时）
+SPC / DEL          向下／向上滚动一屏（DEL 即退格键）
+gj / gk            下一页／上一页，也可用 C-j / C-k
+gg / G / J         首页／末页／指定页码
++ / - / 0          放大／缩小／恢复缩放
+W / H / P          适应窗口宽度／高度／整页
+C-c C-t            打开提取后的文本，便于用 Evil 选择和复制
+q                  退出阅读窗口
+```
+
+- 默认在页边界停下，按 `gj` / `gk` 翻页。临时启用跨页滚动：`M-:` 输入 `(setq-local doc-view-continuous t)` 后回车。
+- DocView 显示的是页面图像，不能直接用 `v` 逐字选择。`C-c C-t` 和 PDF 文本搜索需要 `pdftotext`；纯扫描件需要先有 OCR 文本层。
+
 ### 搜索怎么选
 
 ```text
@@ -289,7 +328,6 @@ C-c p f            搜项目文件名
 C-x b              找已打开的 Buffer 等候选，可浏览预览
 ```
 
-- 候选中用 `C-n/C-p` 选择，`RET` 确认，`C-g` 取消。
 - 多数补全界面可用空格分隔筛选词，例如 `M-x` 输入 `buffer kill`。
 - `M-s s` 需要服务器支持 `workspace/symbol`；不是查任意正文，也不是查全部调用位置。
 - 只记得正文、不记得 Buffer 名时，可用 `M-x consult-line-multi` 搜索已打开的项目 Buffer。
@@ -489,7 +527,8 @@ C-g                在普通状态退出同步编辑
 
 ```text
 C-c c / C-c a      Capture/Agenda 菜单
-C-c o / C-c C      搜索 Org 文件或打开目录/打开可视日历
+C-c o              选择 Org 文件或打开 Org 目录
+C-c C              打开可视日历
 C-c C-x C-k        将光标处创建时间转入 CREATED Property
 C-c l              保存 Org Link；LSP Buffer 中同此前缀用于 LSP 操作
 ```
@@ -560,7 +599,7 @@ C-c C-x p          设置 Property
 
 ### 初次启动与外部工具
 
-1. 准备 Emacs 30.1、Git、`rg`，按 [README](README.md) 放置配置。
+1. 准备 Emacs 31.1（或 30.1）、Git、`rg`，按 [README](README.md) 放置配置。
 2. 确认配置被正确读取：`~/.emacs`、`~/.emacs.el` 可能优先于 `~/.emacs.d/init.el`。
    Windows 请使用该 Emacs 实际的 `user-emacs-directory`，不要假定所有发行版路径相同。
 3. 启动时需要联网安装 Emacs 包；语言服务器、语法库和字体不是同一类依赖，需要另行准备。
@@ -583,11 +622,13 @@ Tree-sitter grammar 与平台和 ABI 绑定，不能跨机器直接同步 `tree-
 
 | 设置 | 作用 |
 | --- | --- |
-| `my/programming-font-families` | 正文字体候选列表 |
-| `my/cjk-font-families` / `my/nerd-font-families` | 中文／图标字体候选列表 |
+| `my/programming-font-families` | 正文和 Nerd Font 图标共用的字体候选列表 |
+| `my/cjk-font-families` | 中文字体候选列表 |
+| `my/symbol-font-families` / `my/emoji-font-families` | Unicode 符号／Emoji 字体候选列表 |
 | `my/buffer-font-height` | GUI 正文字号，共享默认 140，即 14 pt |
 | `my/ui-font-height` | GUI 状态栏、标签、Header Line、minibuffer 等字号，默认 130 |
 | `my/night-theme` / `my/light-theme` | 深色／浅色主题 |
+| `vertico-preselect` | [底部输入区预选](#vertico-输入与预选)，默认 `directory`，可改为 `prompt` |
 | `my/cursor-style` | `default`：Normal 方块、Insert 竖线，均闪 10 次；`block`：Normal 方块不闪、Insert 方块持续闪 |
 | `my/normal-cursor-blinks` / `my/insert-cursor-blinks` | 覆盖预设的闪烁次数：`nil` 不闪、`0` 持续闪、正整数为闲置后闪烁的次数 |
 | `my/insert-cursor-shape` | 覆盖 Insert 光标形状：`box` 方块或 `bar` 竖线 |
@@ -598,8 +639,23 @@ Tree-sitter grammar 与平台和 ABI 绑定，不能跨机器直接同步 `tree-
 
 字体设置不控制系统标题栏，也不改变终端自身字体。修改后建议重启，daemon 也需要重启。
 
-光标有限次闪烁仅在 GUI 生效；TTY 中会用常亮光标，持续闪烁取决于终端支持。
-Leader 可绑定命令或用 `kbd` 重放按键序列，示例见 [local.example.el](local.example.el)。Insert 的空格照常输入，Dired 等模式已有的专用空格绑定优先。
+#### 光标与 Leader
+
+- **闪烁**：有限次数仅在 GUI 生效；TTY 中会用常亮光标，持续闪烁取决于终端支持。
+- **颜色**：默认跟随主题。要固定 GUI 光标和匹配括号颜色，在 `local.el` 设置 `cursor` Face。`set-cursor-color` 适合临时试色，启动时调用可能被后加载的主题覆盖。
+- **Leader**：可绑定命令或用 `kbd` 重放按键序列。Insert 的空格照常输入，Dired 等模式已有的专用空格绑定优先。
+
+例如，深色背景使用与选中标签相同的白灰，浅色背景使用深灰：
+
+```elisp
+(custom-set-faces
+ '(cursor ((((type graphic) (background dark))  (:background "#D9D9D9"))
+           (((type graphic) (background light)) (:background "#303030")))))
+```
+
+更多白灰色值、固定单色与 Leader 绑定示例见 [local.example.el](local.example.el)。
+
+#### 初始窗口尺寸
 
 GUI 初始尺寸示例，宽高单位为列／行：
 
@@ -630,7 +686,7 @@ M-x set-frame-font         临时比较其他字体
 
 - GUI 背景定制不直接覆盖 TTY 背景；TTY 的 Chyla 选区、当前行和光标色有单独修正。
 - GUI 正文优先使用 CaskaydiaMono，中文优先使用 Maple Mono Normal NF CN。字体候选列表可在 `local.el` 覆盖，按顺序选择已安装的字体。
-- Doom Modeline 图标依次查找 `CaskaydiaMono Nerd Font Mono`、`CaskaydiaMono NFM`（Windows 短名称）、`0xProto Nerd Font Mono`，找不到时回退到文字。标签栏关闭按钮由 Emacs 选择原生图像或 `x`。
+- 正文优先查找 `CaskaydiaMono Nerd Font Mono`、`CaskaydiaMono NFM`（Windows 短名称）、`0xProto Nerd Font Mono`。所选字体同时支持 Git 分支和警告图标时启用 Nerd Icons，否则 Doom Modeline 回退到文字。标签栏关闭按钮由 Emacs 选择原生图像或 `x`。
 - Dired 使用 `nerd-icons-dired`；Treemacs 当前使用自带图片主题，外观不同是正常的。
 - 普通 Unicode 符号、Emoji 与 Nerd Font 图标采用不同字体，不应一律替换成图标字体。
 
@@ -659,6 +715,7 @@ M-x xterm-mouse-mode   临时开关终端鼠标捕获
 ```text
 /rpc:user@host:/path/to/project          常用 RPC 连接
 /ssh:user@host:/path/to/project          SSH 排查入口
+/sshx:user@host:/path/to/project         直接启动指定的远端 Shell
 /rpc:user@host#端口:/path/to/project     指定非默认端口
 ```
 
@@ -667,6 +724,7 @@ M-x xterm-mouse-mode   临时开关终端鼠标捕获
 - 语言服务器和编译工具装在远端；远程 clangd 不携带本机 `g++` 路径。
 - 本地 Unix 的 clangd 才按需设置 `--query-driver`。
 - Windows 连接 WSL：先启用 WSL 中的 SSH 服务和公钥登录，再访问 `/rpc:user@localhost:/home/user/project`。
+- 已在 Windows SSH 配置中定义 `wsl` 别名时，可用 `/rpc:wsl:~/`，并用 `C-x r m` 给常用目录加书签。RPC 首次部署失败或普通 SSH 等不到提示符时，可用 `/sshx:wsl:~/`。
 
 ### 自动保存、备份与崩溃恢复
 
